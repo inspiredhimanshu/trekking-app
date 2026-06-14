@@ -3,6 +3,9 @@ from application.database import db
 from application.models import *
 from application.security import jwt
 from application.config import LocalDevelopmentConfig
+from flask_cors import CORS
+
+
 
 app = None
 
@@ -11,6 +14,7 @@ def create_app():
     app.config.from_object(LocalDevelopmentConfig)
     db.init_app(app)
     jwt.init_app(app)
+    CORS(app)
     app.app_context().push()
     return app
 
@@ -19,11 +23,11 @@ app = create_app()
 from application.routes import *
 
 if __name__ == "__main__":
-    admin = User.query.filter_by(username='Admin').first()
+    db.create_all()
+    admin = User.query.filter_by(email='admin@example.com').first()
     
     if not admin:
-        db.create_all()
-        db.session.add(User(username='Admin', password="password", role="Admin"))
+        db.session.add(User(email='admin@example.com', password="password", role="Admin", name="Admin", location="all", status=True))
         db.session.commit()
     
     app.run(debug=True)

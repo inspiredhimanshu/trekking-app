@@ -9,7 +9,7 @@ class User(db.Model):
     role = db.Column(db.Text,nullable = False ,default = 'user')
     name = db.Column(db.Text, nullable = False)
     location = db.Column(db.Text, nullable = False)
-    status = db.Column(db.Text, nullable = False, default = 'active')
+    status = db.Column(db.Boolean, nullable = False, default = True)
     
     def __repr__(self):
         return f'<User {self.id}>'
@@ -18,7 +18,7 @@ class TrekManager(db.Model):
     id = db.Column(db.Integer, primary_key = True)
     
     phone_number = db.Column(db.Text, nullable = False)
-    status = db.Column(db.Text, nullable = False, default = 'active')
+    tmstatus = db.Column(db.Text, nullable = False, default = 'active')
 
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable = False)
     user = db.relationship('User', backref = db.backref('trek_manager', uselist = False))

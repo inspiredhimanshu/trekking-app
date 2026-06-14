@@ -5,9 +5,10 @@ jwt = JWTManager()
 
 @jwt.user_identity_loader
 def load(user):
-    return user.username
+    return user.email
 
 @jwt.user_lookup_loader
 def user_lookup_callback(_jwt_header, jwt_data):
     identity = jwt_data["sub"]
-    return User.query.filter_by(username=identity).one_or_none()
+    return User.query.filter_by(email=identity).one_or_none()
+
