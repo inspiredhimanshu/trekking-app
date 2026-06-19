@@ -6,9 +6,8 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key = True)
     email = db.Column(db.Text, unique = True, nullable = False)
     password = db.Column(db.Text,nullable = False)
-    role = db.Column(db.Text,nullable = False ,default = 'user')
+    role = db.Column(db.Text,nullable = False ,default = 'User')
     name = db.Column(db.Text, nullable = False)
-    location = db.Column(db.Text, nullable = False)
     status = db.Column(db.Boolean, nullable = False, default = True)
     
     def __repr__(self):

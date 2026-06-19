@@ -8,7 +8,7 @@
 *.sln
 *.sw?
 .DS_Store
-
+.vscode/
 # Node/Frontend
 node_modules/
 dist/

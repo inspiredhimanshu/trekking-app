@@ -57,19 +57,6 @@
                 </div>
               </div>
             </div>
-
-            <div class="form-group mb-4">
-              <label class="form-label font-weight-bold small text-secondary">Location</label>
-              <select class="form-control" v-model="location" required>
-                <option value="" disabled selected>Select location</option>
-                <option value="Mechuka">Mechuka</option>
-                <option value="Meghalaya">Meghalaya</option>
-                <option value="Assam">Assam</option>
-                <option value="Sikkim">Sikkim</option>
-                <option value="Rajgir">Rajgir</option>
-              </select>
-            </div>
-
             <button
               type="submit"
               class="btn btn-primary btn-block py-2 font-weight-bold"
@@ -114,7 +101,7 @@ const register = () => {
     name: name.value,
     email: email.value,
     password: password.value,
-    location: location.value
+
   })
   .then(() => {
     alert("Registration Successful");

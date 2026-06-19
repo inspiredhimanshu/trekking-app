@@ -74,8 +74,11 @@
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import api from "../services/api";
+import { useUserStore } from "../stores/user";
 
 const router = useRouter();
+const userStore = useUserStore();
+
 const email = ref("");
 const password = ref("");
 const showPassword = ref(false);
@@ -94,15 +97,28 @@ const login = () => {
     console.log("token",response.data.token);
     console.log("user_id",response.data.user_id);
     console.log("role",response.data.role);
-    localStorage.setItem("token",response.data.token);
-    localStorage.setItem("user_id",response.data.user_id);
-    localStorage.setItem("role",response.data.role);
+    console.log("name",response.data.name);
+    
+    localStorage.setItem("user_id", response.data.user_id);
+    userStore.setUser(response.data.name, response.data.role, response.data.token);
+    
     alert("Login successful");
-    // router.push("/dashboard");
+    
+    const role = (response.data.role || "").toLowerCase();
+    if (role === "admin") {
+      router.push("/admin_dashboard")
+    }
+    else if (role === "manager" || role === "staff") {
+      router.push("/manager_dashboard")
+    }
+    else {
+      router.push("/user_dashboard")
+    }
   })
   .catch( error =>{
     const errorMsg = error.response?.data?.message || error.response?.data?.error || "An error Occured"
     alert(errorMsg)
   })
+
 }
 </script>
