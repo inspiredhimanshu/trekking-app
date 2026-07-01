@@ -93,7 +93,7 @@ const location = ref("");
 const showPassword = ref(false);
 
 const isFormValid = computed(() => {
-  return name.value && email.value && password.value && location.value;
+  return name.value && email.value && password.value;
 });
 
 const register = () => {

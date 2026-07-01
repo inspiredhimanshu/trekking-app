@@ -56,6 +56,19 @@ function logout() {
                     Users
                 </router-link>
 
+                <!-- User links -->
+                <router-link v-if="role?.toLowerCase() === 'user'" to="/user_dashboard" class="btn btn-outline-info m-2">
+                    Dashboard
+                </router-link>
+
+                <router-link v-if="role?.toLowerCase() === 'user'" to="/user/bookings" class="btn btn-outline-info m-2">
+                    My Bookings
+                </router-link>
+
+                <router-link v-if="role?.toLowerCase() === 'user'" to="/user/profile" class="btn btn-outline-info m-2">
+                    Profile
+                </router-link>
+
                 <button class="btn btn-outline-danger m-2" @click="logout">
                     Logout
                 </button>

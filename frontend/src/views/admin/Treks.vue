@@ -8,12 +8,22 @@
       </router-link>
     </div>
 
+    <!-- Search -->
+    <div class="mb-3">
+      <input
+        type="text"
+        class="form-control"
+        v-model="searchQuery"
+        placeholder="Search treks by name, location, or ID..."
+      />
+    </div>
+
     <!-- Error or Empty State -->
     <div v-if="error" class="alert alert-danger shadow-sm" role="alert">
       {{ error }}
     </div>
 
-    <div v-if="treks.length === 0 && !loading" class="text-center py-5 shadow-sm rounded bg-white my-4 border border-light">
+    <div v-if="filteredTreks.length === 0 && !loading" class="text-center py-5 shadow-sm rounded bg-white my-4 border border-light">
       <div class="mb-3 text-muted fs-1">🏔️</div>
       <h4 class="text-secondary fw-semibold">No Treks Found</h4>
       <p class="text-muted">Start by adding your first trek using the button above.</p>
@@ -27,7 +37,7 @@
     </div>
 
     <!-- Treks Table -->
-    <div v-if="treks.length > 0 && !loading" class="card shadow-sm border-0 rounded-3 mb-5">
+    <div v-if="filteredTreks.length > 0 && !loading" class="card shadow-sm border-0 rounded-3 mb-5">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 text-nowrap">
           <thead class="bg-light text-secondary font-weight-bold text-uppercase fs-7">
@@ -44,7 +54,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="trek in treks" :key="trek.id" class="trek-row">
+            <tr v-for="trek in filteredTreks" :key="trek.id" class="trek-row">
               <td class="ps-4 py-3">
                 <span class="fw-bold text-dark fs-6">{{ trek.trek_name }}</span>
               </td>
@@ -81,6 +91,13 @@
                 <router-link :to="'/admin/edit-trek/' + trek.id" class="btn btn-outline-primary btn-sm px-3 rounded-pill me-1 edit-btn">
                   <i class="bi bi-pencil-square me-1"></i>Edit
                 </router-link>
+                <button
+                  class="btn btn-sm px-3 rounded-pill btn-outline-danger"
+                  title="Delete this trek"
+                  @click="deleteTrek(trek)"
+                >
+                  Delete
+                </button>
               </td>
             </tr>
           </tbody>
@@ -101,16 +118,27 @@ const router = useRouter();
 const userStore = useUserStore();
 const role = computed(() => userStore.role);
 
-const treks = ref([]);
+const allTreks = ref([]);
 const loading = ref(true);
 const error = ref(null);
+const searchQuery = ref('');
+
+const filteredTreks = computed(() => {
+  if (!searchQuery.value) return allTreks.value;
+  const q = searchQuery.value.toLowerCase();
+  return allTreks.value.filter(t =>
+    t.trek_name.toLowerCase().includes(q) ||
+    t.location.toLowerCase().includes(q) ||
+    String(t.id).includes(q)
+  );
+});
 
 const loadTreks = async () => {
   loading.value = true;
   error.value = null;
   try {
     const response = await api.get("/api/admin/trek");
-    treks.value = response.data.treks || [];
+    allTreks.value = response.data.treks || [];
   } catch (err) {
     const errorMsg = err.response?.data?.message || err.response?.data?.error || "Failed to load treks.";
     error.value = errorMsg;
@@ -146,6 +174,18 @@ const statusClass = (status) => {
   if (stat === "active") return "bg-success text-white";
   if (stat === "inactive") return "bg-secondary text-white";
   return "bg-warning text-dark";
+};
+
+const deleteTrek = async (trek) => {
+  if (!confirm(`Are you sure you want to delete "${trek.trek_name}"? This will also remove all its bookings.`)) return;
+  try {
+    await api.delete(`/api/admin/delete_trek/${trek.id}`);
+    alert("Trek deleted successfully");
+    loadTreks();
+  } catch (err) {
+    const errorMsg = err.response?.data?.message || "Failed to delete trek.";
+    alert(errorMsg);
+  }
 };
 
 onMounted(() => {

@@ -4,7 +4,7 @@
     <div class="row justify-content-center">
       <div class="col-lg-6">
         <div class="d-flex align-items-center mb-4">
-          <router-link to="/admin/staffs" class="btn btn-outline-secondary btn-sm me-3 rounded-pill px-3">
+          <router-link to="/admin/staffs" class="btn btn-outline-secondary btn-sm me-3 rounded-pill mx-3">
             <i class="bi bi-arrow-left"></i> Back to Staff
           </router-link>
           <h2 class="fw-bold m-0 text-dark header-title">Edit Trek Manager</h2>
@@ -81,8 +81,8 @@
                   </div>
 
                   <!-- Status selection (Active vs Blacklisted) -->
-                  <div class="col-12">
-                    <label for="status" class="form-label fw-semibold text-secondary">Status / Blacklist</label>
+                  <div class="col-12 my-3">
+                    <label for="status" class="form-label fw-semibold text-secondary mx-2">Status / Blacklist</label>
                     <select id="status" v-model="status" class="form-select" required>
                       <option value="active">Active</option>
                       <option value="blacklisted">Blacklisted</option>

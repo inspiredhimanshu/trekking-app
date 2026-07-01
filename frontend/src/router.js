@@ -42,8 +42,28 @@ const routes = [
     component: () => import("./views/admin/EditManager.vue")
   },
   {
+    path: "/admin/users",
+    component: () => import("./views/admin/Users.vue")
+  },
+  {
+    path: "/admin/bookings",
+    component: () => import("./views/admin/Bookings.vue")
+  },
+  {
     path: "/manager_dashboard",
     component: () => import("./views/manager/Dashboard.vue")
+  },
+  {
+    path: "/user/trek/:id",
+    component: () => import("./views/users/TrekDetail.vue")
+  },
+  {
+    path: "/user/bookings",
+    component: () => import("./views/users/MyBookings.vue")
+  },
+  {
+    path: "/user/profile",
+    component: () => import("./views/users/Profile.vue")
   }
 ];
 

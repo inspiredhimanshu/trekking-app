@@ -4,7 +4,7 @@
     <div class="row justify-content-center">
       <div class="col-lg-8">
         <div class="d-flex align-items-center mb-4">
-          <router-link to="/admin/treks" class="btn btn-outline-secondary btn-sm me-3 rounded-pill px-3">
+          <router-link to="/admin/treks" class="btn btn-outline-secondary btn-sm me-3 rounded-pill px-3 mx-3">
             <i class="bi bi-arrow-left"></i> Back to Treks
           </router-link>
           <h2 class="fw-bold m-0 text-dark header-title">Add New Trek</h2>

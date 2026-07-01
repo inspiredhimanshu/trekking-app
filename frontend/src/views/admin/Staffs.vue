@@ -8,6 +8,16 @@
       </router-link>
     </div>
 
+    <!-- Search -->
+    <div class="mb-3">
+      <input
+        type="text"
+        class="form-control"
+        v-model="searchQuery"
+        placeholder="Search staff by name, email, or ID..."
+      />
+    </div>
+
     <!-- Error state -->
     <div v-if="error" class="alert alert-danger shadow-sm" role="alert">
       {{ error }}
@@ -21,14 +31,14 @@
     </div>
 
     <!-- Empty state -->
-    <div v-if="managers.length === 0 && !loading" class="text-center py-5 shadow-sm rounded bg-white my-4 border border-light">
+    <div v-if="filteredManagers.length === 0 && !loading" class="text-center py-5 shadow-sm rounded bg-white my-4 border border-light">
       <div class="mb-3 text-muted fs-1">👤</div>
       <h4 class="text-secondary fw-semibold">No Trek Managers Found</h4>
       <p class="text-muted">Start by adding your first trek manager using the button above.</p>
     </div>
 
     <!-- Managers Table -->
-    <div v-if="managers.length > 0 && !loading" class="card shadow-sm border-0 rounded-3 mb-5">
+    <div v-if="filteredManagers.length > 0 && !loading" class="card shadow-sm border-0 rounded-3 mb-5">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 text-nowrap">
           <thead class="bg-light text-secondary font-weight-bold text-uppercase fs-7">
@@ -41,7 +51,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="manager in managers" :key="manager.id" class="manager-row">
+            <tr v-for="manager in filteredManagers" :key="manager.id" class="manager-row">
               <td class="ps-4 py-3">
                 <span class="fw-bold text-dark fs-6">{{ manager.name }}</span>
               </td>
@@ -83,6 +93,17 @@ const role = computed(() => userStore.role);
 const managers = ref([]);
 const loading = ref(true);
 const error = ref(null);
+const searchQuery = ref('');
+
+const filteredManagers = computed(() => {
+  if (!searchQuery.value) return managers.value;
+  const q = searchQuery.value.toLowerCase();
+  return managers.value.filter(m =>
+    m.name.toLowerCase().includes(q) ||
+    m.email.toLowerCase().includes(q) ||
+    String(m.id).includes(q)
+  );
+});
 
 const loadManagers = () => {
   loading.value = true;

@@ -8,6 +8,11 @@
                 <div class="card text-center shadow p-3">
                     <h5>Total Users</h5>
                     <h2 class="text-primary">{{ totalUsers }}</h2>
+                    <div>
+                        <router-link to="/admin/users" class="btn btn-outline-info btn-sm mt-2">
+                            Manage Users
+                        </router-link>
+                    </div>
                 </div>
             </div>
             <div class="col-md-4 my-2">
@@ -36,6 +41,11 @@
                 <div class="card text-center shadow p-3">
                     <h5>Total Bookings</h5>
                     <h2 class="text-primary">{{ totalBookings }}</h2>
+                    <div>
+                        <router-link to="/admin/bookings" class="btn btn-outline-info btn-sm mt-2">
+                            Manage Bookings
+                        </router-link>
+                    </div>
                 </div>
             </div>
         </div>

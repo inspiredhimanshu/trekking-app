@@ -339,6 +339,107 @@ def editAdminTrek(trek_id):
     return jsonify({"message": "Trek updated successfully"}), 200
     
 
+@app.route("/api/admin/delete_trek/<int:trek_id>", methods=["DELETE"])
+@jwt_required()
+def deleteAdminTrek(trek_id):
+    user = current_user
+    if user.role != "Admin":
+        return jsonify({"message": "You are not authorized to access this page"}), 403
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"message": "Trek not found"}), 404
+    
+    if trek.status and trek.status.lower() in ["active", "open"]:
+        return jsonify({"message": "Cannot delete trek because it is currently open."}), 400
+    if trek.trek_manager_id is not None:
+        return jsonify({"message": "Cannot delete trek because a trek manager is assigned."}), 400
+    
+    # Delete associated bookings first
+    Booking.query.filter_by(trek_id=trek_id).delete()
+    db.session.delete(trek)
+    db.session.commit()
+    return jsonify({"message": "Trek deleted successfully"}), 200
+
+
+@app.route("/api/admin/users", methods=["GET"])
+@jwt_required()
+def getAdminUsers():
+    user = current_user
+    if user.role != "Admin":
+        return jsonify({"message": "You are not authorized to access this page"}), 403
+    
+    search = request.args.get("search", "").strip()
+    
+    query = User.query.filter(User.role.in_(["User", "user"]))
+    
+    if search:
+        query = query.filter(
+            db.or_(
+                User.name.ilike(f"%{search}%"),
+                User.email.ilike(f"%{search}%")
+            )
+        )
+    
+    users = query.all()
+    users_data = [{
+        "id": u.id,
+        "name": u.name,
+        "email": u.email,
+        "status": u.status
+    } for u in users]
+    
+    return jsonify({"users": users_data}), 200
+
+
+@app.route("/api/admin/user/<int:user_id>/toggle_status", methods=["PUT"])
+@jwt_required()
+def toggleUserStatus(user_id):
+    admin = current_user
+    if admin.role != "Admin":
+        return jsonify({"message": "You are not authorized to access this page"}), 403
+    
+    target_user = User.query.get(user_id)
+    if not target_user:
+        return jsonify({"message": "User not found"}), 404
+    
+    if target_user.role not in ["User", "user"]:
+        return jsonify({"message": "Can only toggle status of regular users"}), 400
+    
+    target_user.status = not target_user.status
+    db.session.commit()
+    
+    new_status = "active" if target_user.status else "blacklisted"
+    return jsonify({"message": f"User {new_status} successfully", "status": target_user.status}), 200
+
+
+@app.route("/api/admin/bookings", methods=["GET"])
+@jwt_required()
+def getAdminBookings():
+    user = current_user
+    if user.role != "Admin":
+        return jsonify({"message": "You are not authorized to access this page"}), 403
+    
+    bookings = Booking.query.order_by(Booking.booking_date.desc()).all()
+    
+    bookings_data = []
+    for b in bookings:
+        bookings_data.append({
+            "id": b.id,
+            "booking_date": b.booking_date.strftime("%Y-%m-%d %H:%M") if b.booking_date else None,
+            "status": b.status,
+            "user_id": b.user_id,
+            "user_name": b.user.name if b.user else "Unknown",
+            "user_email": b.user.email if b.user else "",
+            "trek_id": b.trek_id,
+            "trek_name": b.trek.trek_name if b.trek else "Unknown",
+            "trek_location": b.trek.location if b.trek else "",
+            "trek_start_date": b.trek.start_date.strftime("%Y-%m-%d") if (b.trek and b.trek.start_date) else None,
+            "trek_end_date": b.trek.end_date.strftime("%Y-%m-%d") if (b.trek and b.trek.end_date) else None,
+        })
+    
+    return jsonify({"bookings": bookings_data}), 200
+
+
 @app.route('/api/admin')
 @jwt_required()
 def getAdmin():
@@ -366,9 +467,187 @@ def getAdmin():
 @app.route('/api/user')
 @jwt_required()
 def getUser():
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
 
-    return jsonify({"message": "This is users page"}), 200
-    
+    # Query params for filtering
+    location = request.args.get("location", "").strip()
+    difficulty = request.args.get("difficulty", "").strip()
+    status = request.args.get("status", "").strip()
+    duration = request.args.get("duration", "").strip()
+    search = request.args.get("search", "").strip()
+
+    query = Trek.query
+
+    if location:
+        query = query.filter(Trek.location.ilike(f"%{location}%"))
+    if difficulty:
+        query = query.filter(Trek.difficulty_level.ilike(difficulty))
+    if status:
+        query = query.filter(Trek.status.ilike(status))
+    if duration:
+        try:
+            query = query.filter(Trek.duration == int(duration))
+        except ValueError:
+            pass
+    if search:
+        query = query.filter(
+            db.or_(
+                Trek.trek_name.ilike(f"%{search}%"),
+                Trek.location.ilike(f"%{search}%"),
+                Trek.description.ilike(f"%{search}%")
+            )
+        )
+
+    treks = query.all()
+    treks_data = [serialize_trek(t) for t in treks]
+
+    # Unique locations and difficulty levels for filter dropdowns
+    all_locations = db.session.query(Trek.location).distinct().all()
+    locations = sorted(set(loc[0] for loc in all_locations if loc[0]))
+
+    all_difficulties = db.session.query(Trek.difficulty_level).distinct().all()
+    difficulties = sorted(set(d[0] for d in all_difficulties if d[0]))
+
+    all_durations = db.session.query(Trek.duration).distinct().all()
+    durations = sorted(set(d[0] for d in all_durations if d[0]))
+
+    return jsonify({
+        "treks": treks_data,
+        "locations": locations,
+        "difficulties": difficulties,
+        "durations": durations,
+        "user_name": user.name
+    }), 200
+
+
+@app.route('/api/user/trek/<int:trek_id>', methods=["GET"])
+@jwt_required()
+def getUserTrekDetail(trek_id):
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
+
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"message": "Trek not found"}), 404
+
+    # Check if user already booked this trek
+    existing_booking = Booking.query.filter_by(user_id=user.id, trek_id=trek_id).first()
+
+    trek_data = serialize_trek(trek)
+    trek_data["already_booked"] = existing_booking is not None
+
+    return jsonify({"trek": trek_data}), 200
+
+
+@app.route('/api/user/book/<int:trek_id>', methods=["POST"])
+@jwt_required()
+def bookTrek(trek_id):
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
+
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"message": "Trek not found"}), 404
+
+    if trek.status.lower() != "active":
+        return jsonify({"message": "This trek is not currently open for booking"}), 400
+
+    if trek.available_slots <= 0:
+        return jsonify({"message": "No available slots for this trek"}), 400
+
+    existing = Booking.query.filter_by(user_id=user.id, trek_id=trek_id).first()
+    if existing:
+        return jsonify({"message": "You have already booked this trek"}), 400
+
+    new_booking = Booking(user_id=user.id, trek_id=trek_id, status="Booked")
+    trek.available_slots -= 1
+
+    db.session.add(new_booking)
+    db.session.commit()
+
+    return jsonify({"message": "Trek booked successfully!"}), 201
+
+
+@app.route('/api/user/bookings', methods=["GET"])
+@jwt_required()
+def getUserBookings():
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
+
+    bookings = Booking.query.filter_by(user_id=user.id).order_by(Booking.booking_date.desc()).all()
+
+    bookings_data = []
+    for b in bookings:
+        bookings_data.append({
+            "id": b.id,
+            "booking_date": b.booking_date.strftime("%Y-%m-%d %H:%M") if b.booking_date else None,
+            "status": b.status,
+            "trek_id": b.trek_id,
+            "trek_name": b.trek.trek_name if b.trek else "Unknown",
+            "trek_location": b.trek.location if b.trek else "",
+            "trek_start_date": b.trek.start_date.strftime("%Y-%m-%d") if (b.trek and b.trek.start_date) else None,
+            "trek_end_date": b.trek.end_date.strftime("%Y-%m-%d") if (b.trek and b.trek.end_date) else None,
+            "trek_status": b.trek.status if b.trek else "",
+            "trek_difficulty": b.trek.difficulty_level if b.trek else "",
+            "trek_duration": b.trek.duration if b.trek else 0,
+        })
+
+    return jsonify({"bookings": bookings_data}), 200
+
+
+@app.route('/api/user/profile', methods=["GET"])
+@jwt_required()
+def getUserProfile():
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
+
+    return jsonify({
+        "profile": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+        }
+    }), 200
+
+
+@app.route('/api/user/profile', methods=["PUT"])
+@jwt_required()
+def updateUserProfile():
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
+
+    if not request.is_json:
+        return jsonify({"message": "Missing JSON in request"}), 400
+
+    data = request.get_json()
+    name = data.get("name", "").strip()
+    email = data.get("email", "").strip()
+    password = data.get("password", "").strip()
+
+    if not name or not email:
+        return jsonify({"message": "Name and email are required"}), 400
+
+    # Check email uniqueness
+    another = User.query.filter_by(email=email).first()
+    if another and another.id != user.id:
+        return jsonify({"message": "Email already exists"}), 400
+
+    user.name = name
+    user.email = email
+    if password:
+        user.password = password
+
+    db.session.commit()
+
+    return jsonify({"message": "Profile updated successfully"}), 200
+
 
 @app.route('/api/manager')
 @jwt_required()
