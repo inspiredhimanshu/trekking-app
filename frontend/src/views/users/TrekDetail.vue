@@ -35,7 +35,7 @@
             </span>
           </div>
           <span :class="statusClass(trek.status)" class="badge rounded-pill text-capitalize px-3 py-2 fs-6">
-            {{ trek.status }}
+            {{ statusLabel(trek.status) }}
           </span>
         </div>
 
@@ -95,7 +95,7 @@
             <span>You have already booked this trek.</span>
           </div>
 
-          <div v-else-if="trek.status?.toLowerCase() !== 'active'" class="alert alert-warning d-flex align-items-center mb-0">
+          <div v-else-if="trek.status?.toLowerCase() !== 'open'" class="alert alert-warning d-flex align-items-center mb-0">
             <span class="me-2">⚠️</span>
             <span>This trek is not currently open for booking.</span>
           </div>
@@ -187,12 +187,24 @@ const difficultyClass = (level) => {
   return 'text-secondary';
 };
 
+const statusLabel = (status) => {
+  const stat = (status || '').toLowerCase();
+  if (stat === 'inactive') return 'Upcoming';
+  if (stat === 'open') return 'Open';
+  if (stat === 'closed') return 'Closed';
+  if (stat === 'active') return 'Active (Live)';
+  if (stat === 'done') return 'Completed';
+  return status;
+};
+
 const statusClass = (status) => {
   const stat = (status || '').toLowerCase();
-  if (stat === 'active') return 'bg-success text-white';
+  if (stat === 'open') return 'bg-success text-white';
   if (stat === 'inactive') return 'bg-secondary text-white';
-  if (stat === 'completed') return 'bg-info text-white';
-  return 'bg-warning text-dark';
+  if (stat === 'closed') return 'bg-warning text-dark';
+  if (stat === 'active') return 'bg-primary text-white';
+  if (stat === 'done') return 'bg-info text-white';
+  return 'bg-secondary text-white';
 };
 
 onMounted(() => {

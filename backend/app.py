@@ -27,7 +27,8 @@ if __name__ == "__main__":
     admin = User.query.filter_by(email='admin@example.com').first()
     
     if not admin:
-        db.session.add(User(email='admin@example.com', password="password", role="Admin", name="Admin", location="all", status=True))
+        # pyrefly: ignore [unexpected-keyword]
+        db.session.add(User(email='admin@example.com', password="password", role="Admin", name="Admin", status=True))
         db.session.commit()
     
     app.run(debug=True)

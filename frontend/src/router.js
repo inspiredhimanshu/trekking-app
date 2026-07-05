@@ -54,6 +54,10 @@ const routes = [
     component: () => import("./views/manager/Dashboard.vue")
   },
   {
+    path: "/manager/trek/:id/bookings",
+    component: () => import("./views/manager/TrekBookings.vue")
+  },
+  {
     path: "/user/trek/:id",
     component: () => import("./views/users/TrekDetail.vue")
   },

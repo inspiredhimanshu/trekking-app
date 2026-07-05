@@ -136,7 +136,7 @@
                     ></textarea>
                     <div class="form-text mt-2 text-muted-custom">
                       <i class="bi bi-info-circle me-1"></i>
-                      Status: <span class="fw-bold">{{ form.trek_manager_id ? 'Active' : 'Inactive' }}</span> (automatically updated based on manager assignment).
+                      Status: <span class="fw-bold">{{ form.trek_manager_id ? 'Open' : 'Upcoming' }}</span> (automatically updated based on manager assignment).
                     </div>
                   </div>
 

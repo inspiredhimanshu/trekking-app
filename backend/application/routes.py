@@ -11,7 +11,7 @@ def check_blacklisted_user():
             verify_jwt_in_request(optional=True)
             if current_user:
                 if current_user.status != True:
-                    return jsonify({"message": "u r blacklisted contact admin"}), 403
+                    return jsonify({"message": "Your account is Blocked. Please Contact Admin"}), 403
         except Exception:
             pass
 
@@ -36,7 +36,7 @@ def login():
     if not user or user.password != password:
         return jsonify({"message": "Bad email or password"}), 401
     if user.status != True or (user.role and user.role.lower() in ["manager", "staff"] and user.trek_manager and user.trek_manager.tmstatus == "blacklisted"):
-        return jsonify({"message": "User account is Blocked. Please Contact Admin"}), 403
+        return jsonify({"message": "Your account is Blocked. Please Contact Admin"}), 403
     access_token = create_access_token(identity=user)
     return jsonify({ "message" : "Login successful","token" : access_token, "user_id" : user.id,"role" : user.role, "name": user.name }), 200
 
@@ -65,6 +65,7 @@ def register():
 
 @app.route("/api/logout")
 def logout():
+    #Logout Happens in front-end as i will delete the userstore in vue, and since jwt is stateless and we have current_user and jwt_required() it will automatically logout the user when the token is expired or not present 
     return jsonify({"message": "Logout successful"}), 200
 
 from datetime import datetime
@@ -207,19 +208,29 @@ def editTrekManager(manager_id):
         return jsonify({"message": "Email already exists"}), 400
 
     if status == "blacklisted":
-        active_trek = Trek.query.filter_by(trek_manager_id=manager_id, status="active").first()
-        if active_trek:
-            return jsonify({"message": "Cannot blacklist manager as they are currently on an active trek: " + active_trek.trek_name}), 400
+        # Can only blacklist if manager is not assigned to any non-done trek
+        non_done_trek = Trek.query.filter(
+            Trek.trek_manager_id == manager_id,
+            ~Trek.status.in_(["done", "inactive"])
+        ).first()
+        if non_done_trek:
+            return jsonify({"message": "Cannot blacklist manager as they are assigned to trek: " + non_done_trek.trek_name + " (status: " + non_done_trek.status + ")"}), 400
         manager.user.status = False
+        manager.tmstatus = "blacklisted"
     else:
         manager.user.status = True
+        # Check if they have any non-done treks to determine tmstatus
+        has_active_treks = Trek.query.filter(
+            Trek.trek_manager_id == manager_id,
+            ~Trek.status.in_(["done", "inactive"])
+        ).first()
+        manager.tmstatus = "assigned" if has_active_treks else "active"
 
     manager.user.name = name
     manager.user.email = email
     if password:
         manager.user.password = password
     manager.phone_number = phone_number
-    manager.tmstatus = status
 
     db.session.commit()
     return jsonify({"message": "Trek Manager updated successfully"}), 200
@@ -255,14 +266,23 @@ def addAdminTrek():
         return jsonify({"message": "Invalid date format, use YYYY-MM-DD"}), 400
 
     if trek_manager_id:
-        status = "active"
         manager = TrekManager.query.get(trek_manager_id)
         if not manager:
             return jsonify({"message": "Selected Trek Manager does not exist"}), 404
+        # Check for date overlap with manager's existing treks
+        overlapping = Trek.query.filter(
+            Trek.trek_manager_id == trek_manager_id,
+            ~Trek.status.in_(["done", "inactive"]),
+            Trek.start_date <= end_date,
+            Trek.end_date >= start_date
+        ).first()
+        if overlapping:
+            return jsonify({"message": f"Manager is already assigned to '{overlapping.trek_name}' ({overlapping.start_date} to {overlapping.end_date}) which overlaps with these dates."}), 400
+        status = "open"
+        manager.tmstatus = "assigned"
     else:
         status = "inactive"
         trek_manager_id = None
-
     new_trek = Trek(
         trek_name=trek_name,
         location=location,
@@ -314,15 +334,40 @@ def editAdminTrek(trek_id):
     except ValueError:
         return jsonify({"message": "Invalid date format, use YYYY-MM-DD"}), 400
 
+    old_manager_id = trek.trek_manager_id
+
     if trek_manager_id:
-        status = "active"
         manager = TrekManager.query.get(trek_manager_id)
         if not manager:
             return jsonify({"message": "Selected Trek Manager does not exist"}), 404
+        # Check for date overlap (exclude current trek)
+        overlapping = Trek.query.filter(
+            Trek.trek_manager_id == trek_manager_id,
+            Trek.id != trek_id,
+            ~Trek.status.in_(["done", "inactive"]),
+            Trek.start_date <= end_date,
+            Trek.end_date >= start_date
+        ).first()
+        if overlapping:
+            return jsonify({"message": f"Manager is already assigned to '{overlapping.trek_name}' ({overlapping.start_date} to {overlapping.end_date}) which overlaps with these dates."}), 400
+        status = "open"
         trek.trek_manager_id = trek_manager_id
+        manager.tmstatus = "assigned"
     else:
         status = "inactive"
         trek.trek_manager_id = None
+
+    # If old manager was unassigned, check if they should become "active" (free)
+    if old_manager_id and old_manager_id != trek_manager_id:
+        old_manager = TrekManager.query.get(old_manager_id)
+        if old_manager:
+            has_other_treks = Trek.query.filter(
+                Trek.trek_manager_id == old_manager_id,
+                Trek.id != trek_id,
+                ~Trek.status.in_(["done", "inactive"])
+            ).first()
+            if not has_other_treks:
+                old_manager.tmstatus = "active"
 
     trek.trek_name = trek_name
     trek.location = location
@@ -349,8 +394,8 @@ def deleteAdminTrek(trek_id):
     if not trek:
         return jsonify({"message": "Trek not found"}), 404
     
-    if trek.status and trek.status.lower() in ["active", "open"]:
-        return jsonify({"message": "Cannot delete trek because it is currently open."}), 400
+    if trek.status and trek.status.lower() in ["open", "active"]:
+        return jsonify({"message": "Cannot delete trek because it is currently open or active."}), 400
     if trek.trek_manager_id is not None:
         return jsonify({"message": "Cannot delete trek because a trek manager is assigned."}), 400
     
@@ -406,6 +451,19 @@ def toggleUserStatus(user_id):
         return jsonify({"message": "Can only toggle status of regular users"}), 400
     
     target_user.status = not target_user.status
+    
+    # If user is being blacklisted, delete their bookings for open/closed treks and restore slots
+    if not target_user.status:
+        bookings_to_delete = Booking.query.filter_by(user_id=user_id).all()
+        for booking in bookings_to_delete:
+            trek = Trek.query.get(booking.trek_id)
+            if trek and trek.status in ["open", "closed"]:
+                trek.available_slots += 1
+                # If trek was closed due to full slots, reopen it
+                if trek.status == "closed" and trek.available_slots > 0:
+                    trek.status = "open"
+                db.session.delete(booking)
+    
     db.session.commit()
     
     new_status = "active" if target_user.status else "blacklisted"
@@ -419,7 +477,15 @@ def getAdminBookings():
     if user.role != "Admin":
         return jsonify({"message": "You are not authorized to access this page"}), 403
     
-    bookings = Booking.query.order_by(Booking.booking_date.desc()).all()
+    # Sort: Booked (incomplete) first, then Completed, each by booking_date desc
+    from sqlalchemy import case
+    bookings = Booking.query.order_by(
+        case(
+            (Booking.status == "Booked", 0),
+            else_=1
+        ),
+        Booking.booking_date.desc()
+    ).all()
     
     bookings_data = []
     for b in bookings:
@@ -451,10 +517,6 @@ def getAdmin():
     totalStaff = User.query.filter(User.role.in_(["manager", "Manager", "Staff"])).count()
     totalTreks = Trek.query.count()
     totalBookings = Booking.query.count()
-    print("totalUsers:", totalUsers)
-    print("totalStaff:", totalStaff)
-    print("totalTreks:", totalTreks)
-    print("totalBookings:", totalBookings)
     return jsonify({
         "message": "This is admins page", 
         "total_users": totalUsers, 
@@ -478,21 +540,20 @@ def getUser():
     duration = request.args.get("duration", "").strip()
     search = request.args.get("search", "").strip()
 
-    query = Trek.query
+    # Base query with optional filters
+    base_query = Trek.query
 
     if location:
-        query = query.filter(Trek.location.ilike(f"%{location}%"))
+        base_query = base_query.filter(Trek.location.ilike(f"%{location}%"))
     if difficulty:
-        query = query.filter(Trek.difficulty_level.ilike(difficulty))
-    if status:
-        query = query.filter(Trek.status.ilike(status))
+        base_query = base_query.filter(Trek.difficulty_level.ilike(difficulty))
     if duration:
         try:
-            query = query.filter(Trek.duration == int(duration))
+            base_query = base_query.filter(Trek.duration == int(duration))
         except ValueError:
             pass
     if search:
-        query = query.filter(
+        base_query = base_query.filter(
             db.or_(
                 Trek.trek_name.ilike(f"%{search}%"),
                 Trek.location.ilike(f"%{search}%"),
@@ -500,8 +561,17 @@ def getUser():
             )
         )
 
-    treks = query.all()
-    treks_data = [serialize_trek(t) for t in treks]
+    # If a specific status filter is applied, return flat list
+    if status:
+        treks = base_query.filter(Trek.status.ilike(status)).all()
+        treks_data = [serialize_trek(t) for t in treks]
+    else:
+        treks_data = None  # Will use categorized view
+
+    # Categorized treks for the dashboard
+    upcoming_treks = [serialize_trek(t) for t in base_query.filter(Trek.status == "inactive").all()]
+    open_treks = [serialize_trek(t) for t in base_query.filter(Trek.status == "open").all()]
+    closed_treks = [serialize_trek(t) for t in base_query.filter(Trek.status == "closed").all()]
 
     # Unique locations and difficulty levels for filter dropdowns
     all_locations = db.session.query(Trek.location).distinct().all()
@@ -513,13 +583,19 @@ def getUser():
     all_durations = db.session.query(Trek.duration).distinct().all()
     durations = sorted(set(d[0] for d in all_durations if d[0]))
 
-    return jsonify({
-        "treks": treks_data,
+    response = {
+        "upcoming_treks": upcoming_treks,
+        "open_treks": open_treks,
+        "closed_treks": closed_treks,
         "locations": locations,
         "difficulties": difficulties,
         "durations": durations,
         "user_name": user.name
-    }), 200
+    }
+    if treks_data is not None:
+        response["treks"] = treks_data
+
+    return jsonify(response), 200
 
 
 @app.route('/api/user/trek/<int:trek_id>', methods=["GET"])
@@ -553,7 +629,7 @@ def bookTrek(trek_id):
     if not trek:
         return jsonify({"message": "Trek not found"}), 404
 
-    if trek.status.lower() != "active":
+    if trek.status.lower() != "open":
         return jsonify({"message": "This trek is not currently open for booking"}), 400
 
     if trek.available_slots <= 0:
@@ -565,6 +641,10 @@ def bookTrek(trek_id):
 
     new_booking = Booking(user_id=user.id, trek_id=trek_id, status="Booked")
     trek.available_slots -= 1
+
+    # Auto-close trek when all slots are filled
+    if trek.available_slots == 0:
+        trek.status = "closed"
 
     db.session.add(new_booking)
     db.session.commit()
@@ -606,6 +686,8 @@ def getUserProfile():
     user = current_user
     if user.role not in ["User", "user"]:
         return jsonify({"message": "Not authorized"}), 403
+    
+    
 
     return jsonify({
         "profile": {
@@ -652,6 +734,139 @@ def updateUserProfile():
 @app.route('/api/manager')
 @jwt_required()
 def getManager():
+    user = current_user
+    if user.role not in ["Manager", "manager", "Staff"]:
+        return jsonify({"message": "Not authorized"}), 403
 
-    return jsonify({"message": "This is managers page"}), 200
+    manager = TrekManager.query.filter_by(user_id=user.id).first()
+    if not manager:
+        return jsonify({"message": "Manager profile not found"}), 404
 
+    assigned_treks = Trek.query.filter_by(trek_manager_id=manager.id).all()
+    treks_data = []
+    for t in assigned_treks:
+        trek_data = serialize_trek(t)
+        trek_data["total_bookings"] = Booking.query.filter_by(trek_id=t.id).count()
+        treks_data.append(trek_data)
+
+    return jsonify({
+        "message": "Manager dashboard",
+        "manager_name": user.name,
+        "manager_id": manager.id,
+        "tmstatus": manager.tmstatus,
+        "treks": treks_data
+    }), 200
+
+
+@app.route('/api/manager/trek/<int:trek_id>/status', methods=["PUT"])
+@jwt_required()
+def updateTrekStatus(trek_id):
+    user = current_user
+    if user.role not in ["Manager", "manager", "Staff"]:
+        return jsonify({"message": "Not authorized"}), 403
+
+    manager = TrekManager.query.filter_by(user_id=user.id).first()
+    if not manager:
+        return jsonify({"message": "Manager profile not found"}), 404
+
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"message": "Trek not found"}), 404
+    if trek.trek_manager_id != manager.id:
+        return jsonify({"message": "You are not assigned to this trek"}), 403
+
+    data = request.get_json()
+    new_status = data.get("status", "").lower()
+
+    # Allowed transitions
+    allowed = {
+        "open": ["closed"],
+        "closed": ["open", "active"],
+        "active": ["done"]
+    }
+    current = trek.status.lower()
+    if new_status not in allowed.get(current, []):
+        return jsonify({"message": f"Cannot change status from '{current}' to '{new_status}'"}), 400
+
+    trek.status = new_status
+
+    # If marking as done, update all bookings to Completed and check manager tmstatus
+    if new_status == "done":
+        bookings = Booking.query.filter_by(trek_id=trek_id, status="Booked").all()
+        for b in bookings:
+            b.status = "Completed"
+        # Check if manager has any other non-done treks
+        other_treks = Trek.query.filter(
+            Trek.trek_manager_id == manager.id,
+            Trek.id != trek_id,
+            ~Trek.status.in_(["done", "inactive"])
+        ).first()
+        if not other_treks:
+            manager.tmstatus = "active"  # free
+
+    db.session.commit()
+    return jsonify({"message": f"Trek status updated to '{new_status}'"}), 200
+
+
+@app.route('/api/manager/trek/<int:trek_id>/slots', methods=["PUT"])
+@jwt_required()
+def updateTrekSlots(trek_id):
+    user = current_user
+    if user.role not in ["Manager", "manager", "Staff"]:
+        return jsonify({"message": "Not authorized"}), 403
+
+    manager = TrekManager.query.filter_by(user_id=user.id).first()
+    if not manager:
+        return jsonify({"message": "Manager profile not found"}), 404
+
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"message": "Trek not found"}), 404
+    if trek.trek_manager_id != manager.id:
+        return jsonify({"message": "You are not assigned to this trek"}), 403
+
+    data = request.get_json()
+    available_slots = data.get("available_slots")
+    total_slots = data.get("total_slots")
+
+    if available_slots is not None:
+        trek.available_slots = int(available_slots)
+    if total_slots is not None:
+        trek.total_slots = int(total_slots)
+
+    db.session.commit()
+    return jsonify({"message": "Trek slots updated successfully"}), 200
+
+
+@app.route('/api/manager/trek/<int:trek_id>/bookings', methods=["GET"])
+@jwt_required()
+def getManagerTrekBookings(trek_id):
+    user = current_user
+    if user.role not in ["Manager", "manager", "Staff"]:
+        return jsonify({"message": "Not authorized"}), 403
+
+    manager = TrekManager.query.filter_by(user_id=user.id).first()
+    if not manager:
+        return jsonify({"message": "Manager profile not found"}), 404
+
+    trek = Trek.query.get(trek_id)
+    if not trek:
+        return jsonify({"message": "Trek not found"}), 404
+    if trek.trek_manager_id != manager.id:
+        return jsonify({"message": "You are not assigned to this trek"}), 403
+
+    bookings = Booking.query.filter_by(trek_id=trek_id).order_by(Booking.booking_date.desc()).all()
+    bookings_data = []
+    for b in bookings:
+        bookings_data.append({
+            "id": b.id,
+            "booking_date": b.booking_date.strftime("%Y-%m-%d %H:%M") if b.booking_date else None,
+            "status": b.status,
+            "user_name": b.user.name if b.user else "Unknown",
+            "user_email": b.user.email if b.user else ""
+        })
+
+    return jsonify({
+        "trek_name": trek.trek_name,
+        "bookings": bookings_data
+    }), 200

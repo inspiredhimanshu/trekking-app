@@ -171,9 +171,12 @@ const difficultyClass = (level) => {
 
 const statusClass = (status) => {
   const stat = (status || "").toLowerCase();
-  if (stat === "active") return "bg-success text-white";
+  if (stat === "open") return "bg-success text-white";
   if (stat === "inactive") return "bg-secondary text-white";
-  return "bg-warning text-dark";
+  if (stat === "closed") return "bg-warning text-dark";
+  if (stat === "active") return "bg-primary text-white";
+  if (stat === "done") return "bg-info text-white";
+  return "bg-secondary text-white";
 };
 
 const deleteTrek = async (trek) => {
