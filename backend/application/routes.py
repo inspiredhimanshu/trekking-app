@@ -504,17 +504,18 @@ def toggleUserStatus(user_id):
     
     target_user.status = not target_user.status
     
-    # If user is being blacklisted, delete their bookings for open/closed treks and restore slots
+    # If user is being blacklisted, cancel their bookings for open/closed treks and restore slots
     if not target_user.status:
-        bookings_to_delete = Booking.query.filter_by(user_id=user_id).all()
-        for booking in bookings_to_delete:
+        bookings_to_cancel = Booking.query.filter_by(user_id=user_id, booking_status=1).all()
+        for booking in bookings_to_cancel:
             trek = Trek.query.get(booking.trek_id)
             if trek and trek.status in ["open", "closed"]:
-                trek.available_slots += 1
+                if booking.status == "Booked":
+                    trek.available_slots += 1
                 # If trek was closed due to full slots, reopen it
                 if trek.status == "closed" and trek.available_slots > 0:
                     trek.status = "open"
-                db.session.delete(booking)
+                booking.booking_status = 0
     
     db.session.commit()
     
@@ -553,6 +554,7 @@ def getAdminBookings():
             "trek_location": b.trek.location if b.trek else "",
             "trek_start_date": b.trek.start_date.strftime("%Y-%m-%d") if (b.trek and b.trek.start_date) else None,
             "trek_end_date": b.trek.end_date.strftime("%Y-%m-%d") if (b.trek and b.trek.end_date) else None,
+            "booking_status": b.booking_status,
         })
     
     return jsonify({"bookings": bookings_data}), 200
@@ -680,13 +682,16 @@ def getUser():
 
     # If a specific status filter is applied, return flat list
     if status:
-        treks = base_query.filter(Trek.status.ilike(status)).all()
+        query_filter = base_query.filter(Trek.status.ilike(status))
+        if status.lower() == "inactive":
+            query_filter = query_filter.filter(Trek.trek_manager_id.is_not(None))
+        treks = query_filter.all()
         treks_data = [serialize_trek(t) for t in treks]
     else:
         treks_data = None  # Will use categorized view
 
-    # Categorized treks for the dashboard
-    upcoming_treks = [serialize_trek(t) for t in base_query.filter(Trek.status == "inactive").all()]
+    # Categorized treks for the dashboard (exclude inactive treks that are unassigned)
+    upcoming_treks = [serialize_trek(t) for t in base_query.filter(Trek.status == "inactive", Trek.trek_manager_id.is_not(None)).all()]
     open_treks = [serialize_trek(t) for t in base_query.filter(Trek.status == "open").all()]
     closed_treks = [serialize_trek(t) for t in base_query.filter(Trek.status == "closed").all()]
 
@@ -727,7 +732,7 @@ def getUserTrekDetail(trek_id):
         return jsonify({"message": "Trek not found"}), 404
 
     # Check if user already booked this trek
-    existing_booking = Booking.query.filter_by(user_id=user.id, trek_id=trek_id).first()
+    existing_booking = Booking.query.filter_by(user_id=user.id, trek_id=trek_id, booking_status=1).first()
 
     trek_data = serialize_trek(trek)
     trek_data["already_booked"] = existing_booking is not None
@@ -752,7 +757,7 @@ def bookTrek(trek_id):
     if trek.available_slots <= 0:
         return jsonify({"message": "No available slots for this trek"}), 400
 
-    existing = Booking.query.filter_by(user_id=user.id, trek_id=trek_id).first()
+    existing = Booking.query.filter_by(user_id=user.id, trek_id=trek_id, booking_status=1).first()
     if existing:
         return jsonify({"message": "You have already booked this trek"}), 400
 
@@ -792,9 +797,46 @@ def getUserBookings():
             "trek_status": b.trek.status if b.trek else "",
             "trek_difficulty": b.trek.difficulty_level if b.trek else "",
             "trek_duration": b.trek.duration if b.trek else 0,
+            "booking_status": b.booking_status,
         })
 
     return jsonify({"bookings": bookings_data}), 200
+
+@app.route('/api/user/booking/<int:booking_id>/cancel', methods=["PUT"])
+@jwt_required()
+def userCancelBooking(booking_id):
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
+        
+    booking = Booking.query.get(booking_id)
+    if not booking:
+        return jsonify({"message": "Booking not found"}), 404
+        
+    if booking.user_id != user.id:
+        return jsonify({"message": "You can only cancel your own bookings"}), 403
+        
+    if booking.booking_status == 0:
+        return jsonify({"message": "Booking is already cancelled"}), 400
+        
+    trek = Trek.query.get(booking.trek_id)
+    if not trek:
+        return jsonify({"message": "Trek not found"}), 404
+        
+    if trek.status.lower() == "done":
+        return jsonify({"message": "Cannot cancel booking for a completed trek"}), 400
+        
+    # If active booking ("Booked"), restore slot on the trek
+    if booking.status == "Booked":
+        if trek.available_slots < trek.total_slots:
+            trek.available_slots += 1
+        if trek.status == "closed" and trek.available_slots > 0:
+            trek.status = "open"
+            
+    booking.booking_status = 0
+    db.session.commit()
+    
+    return jsonify({"message": "Your booking has been cancelled successfully"}), 200
 
 
 @app.route('/api/user/profile', methods=["GET"])
@@ -905,6 +947,25 @@ def updateTrekStatus(trek_id):
     if new_status not in allowed.get(current, []):
         return jsonify({"message": f"Cannot change status from '{current}' to '{new_status}'"}), 400
 
+    # Reopening check: if reopening when available slots is 0, they MUST specify and increase total slots
+    if new_status == "open":
+        if trek.available_slots == 0:
+            new_total_slots = data.get("total_slots")
+            if not new_total_slots:
+                return jsonify({"message": "Trek has 0 available slots. You must specify and increase total slots to reopen."}), 400
+            try:
+                new_total_slots = int(new_total_slots)
+            except ValueError:
+                return jsonify({"message": "Invalid total slots value"}), 400
+                
+            if new_total_slots <= trek.total_slots:
+                return jsonify({"message": f"New total slots must be greater than current total slots ({trek.total_slots}) to reopen."}), 400
+            
+            # Dynamically increase slots by the difference
+            diff = new_total_slots - trek.total_slots
+            trek.available_slots += diff
+            trek.total_slots = new_total_slots
+
     trek.status = new_status
 
     # If marking as done, update all bookings to Completed and check manager tmstatus
@@ -943,13 +1004,28 @@ def updateTrekSlots(trek_id):
         return jsonify({"message": "You are not assigned to this trek"}), 403
 
     data = request.get_json()
-    available_slots = data.get("available_slots")
     total_slots = data.get("total_slots")
 
-    if available_slots is not None:
-        trek.available_slots = int(available_slots)
-    if total_slots is not None:
-        trek.total_slots = int(total_slots)
+    if total_slots is None:
+        return jsonify({"message": "Total slots is required"}), 400
+
+    try:
+        new_total = int(total_slots)
+    except ValueError:
+        return jsonify({"message": "Invalid total slots value"}), 400
+
+    # Count active/non-cancelled bookings
+    active_bookings = Booking.query.filter_by(trek_id=trek_id, booking_status=1).count()
+
+    if new_total < active_bookings:
+        return jsonify({"message": f"Total slots cannot be less than the number of active bookings ({active_bookings})"}), 400
+
+    trek.total_slots = new_total
+    trek.available_slots = new_total - active_bookings
+
+    # Auto reopen if slots are now available
+    if trek.status == "closed" and trek.available_slots > 0:
+        trek.status = "open"
 
     db.session.commit()
     return jsonify({"message": "Trek slots updated successfully"}), 200
@@ -980,7 +1056,8 @@ def getManagerTrekBookings(trek_id):
             "booking_date": b.booking_date.strftime("%Y-%m-%d %H:%M") if b.booking_date else None,
             "status": b.status,
             "user_name": b.user.name if b.user else "Unknown",
-            "user_email": b.user.email if b.user else ""
+            "user_email": b.user.email if b.user else "",
+            "booking_status": b.booking_status
         })
 
     return jsonify({
@@ -1010,12 +1087,12 @@ def deleteBooking(booking_id):
         if not manager or trek.trek_manager_id != manager.id:
             return jsonify({"message": "You are not authorized to manage bookings for this trek"}), 403
 
-    # If booking was active ("Booked"), restore slot on the trek
-    if booking.status == "Booked":
+    # If booking was active ("Booked") and not already cancelled, restore slot on the trek
+    if booking.booking_status == 1 and booking.status == "Booked":
         if trek.available_slots < trek.total_slots:
             trek.available_slots += 1
 
-    db.session.delete(booking)
+    booking.booking_status = 0
     db.session.commit()
 
-    return jsonify({"message": "Booking deleted successfully"}), 200
+    return jsonify({"message": "Booking cancelled successfully"}), 200

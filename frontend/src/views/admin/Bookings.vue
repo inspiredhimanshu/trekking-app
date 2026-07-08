@@ -69,6 +69,13 @@
                 </td>
                 <td class="py-3">
                   <span
+                    v-if="b.booking_status === 0"
+                    class="badge rounded-pill bg-danger text-white px-3 py-1"
+                  >
+                    Cancelled
+                  </span>
+                  <span
+                    v-else
                     :class="statusClass(b.status)"
                     class="badge rounded-pill text-capitalize px-3 py-1"
                   >
@@ -77,11 +84,13 @@
                 </td>
                 <td class="pe-4 py-3 text-end">
                   <button
+                    v-if="b.booking_status === 1"
                     class="btn btn-outline-danger btn-sm rounded-pill px-3"
                     @click="deleteBooking(b.id)"
                   >
-                    Delete
+                    Cancel Booking
                   </button>
+                  <span v-else class="text-muted small">No Actions</span>
                 </td>
               </tr>
             </tbody>

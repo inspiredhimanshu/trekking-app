@@ -52,6 +52,7 @@ class Booking(db.Model):
     id = db.Column(db.Integer, primary_key = True)
     booking_date = db.Column(db.DateTime, default=datetime.utcnow , nullable=False)
     status = db.Column(db.Text, nullable = False, default = 'Booked')
+    booking_status = db.Column(db.Integer, nullable = False, default = 1) # 0: cancelled, 1: applicable
     
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable = False)
     user = db.relationship('User', backref = db.backref('bookings', lazy=True , cascade = 'all, delete-orphan'))

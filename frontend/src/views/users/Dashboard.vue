@@ -63,7 +63,7 @@
     </div>
 
     <!-- No treks at all -->
-    <div v-if="!loading && openTreks.length === 0 && upcomingTreks.length === 0 && closedTreks.length === 0"
+    <div v-if="!loading && openTreks.length === 0 && closedTreks.length === 0"
       class="text-center py-5 shadow-sm rounded bg-white my-4 border">
       <div class="mb-3 text-muted fs-1"></div>
       <h4 class="text-secondary fw-semibold">No Treks Found</h4>
@@ -113,49 +113,7 @@
         </div>
       </div>
 
-      <!-- Section 2: Upcoming -->
-      <div v-if="upcomingTreks.length > 0" class="mb-5">
-        <h4 class="fw-bold text-dark mb-3">
-          <span class="badge bg-secondary me-2">Upcoming</span> Upcoming Treks
-        </h4>
-        <div class="row g-4">
-          <div class="col-md-6 col-lg-4" v-for="trek in upcomingTreks" :key="trek.id">
-            <div class="card h-100 shadow-sm border">
-              <div class="card-body p-3">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                  <h5 class="fw-bold text-dark mb-0">{{ trek.trek_name }}</h5>
-                  <span :class="statusClass(trek.status)" class="badge rounded-pill text-capitalize px-3 py-1">
-                    {{ statusLabel(trek.status) }}
-                  </span>
-                </div>
-                <div class="mb-2">
-                  <span :class="difficultyClass(trek.difficulty_level)" class="fw-bold text-capitalize">{{ trek.difficulty_level }}</span>
-                </div>
-                <p class="text-muted small mb-1"><b>Location:</b> {{ trek.location }}</p>
-                <p class="text-muted small mb-1"><b>Duration:</b> {{ trek.duration }} Days</p>
-                <p class="text-muted small mb-3" v-if="trek.description">
-                  <b>Description:</b> {{ trek.description.length > 100 ? trek.description.substring(0, 100) + '...' : trek.description }}
-                </p>
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <div class="small"><span class="text-muted">Start: </span><span class="fw-semibold">{{ formatDate(trek.start_date) }}</span></div>
-                  <div class="small"><span class="text-muted">End: </span><span class="fw-semibold">{{ formatDate(trek.end_date) }}</span></div>
-                </div>
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                  <div>
-                    <span class="fw-semibold text-primary">{{ trek.available_slots }}</span>
-                    <span class="text-muted small"> / {{ trek.total_slots }} slots</span>
-                  </div>
-                </div>
-              </div>
-              <div class="card-footer bg-white border-top p-3">
-                <router-link :to="'/user/trek/' + trek.id" class="btn btn-primary w-100">View Details</router-link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Section 3: Closed -->
+      <!-- Section 2: Closed -->
       <div v-if="closedTreks.length > 0" class="mb-5">
         <h4 class="fw-bold text-dark mb-3">
           <span class="badge bg-warning text-dark me-2">Closed</span> No Longer Accepting Bookings
@@ -211,7 +169,6 @@ const router = useRouter();
 const userStore = useUserStore();
 
 const openTreks = ref([]);
-const upcomingTreks = ref([]);
 const closedTreks = ref([]);
 const locations = ref([]);
 const difficulties = ref([]);
@@ -238,7 +195,6 @@ const loadTreks = async () => {
 
     const response = await api.get('/api/user', { params });
     openTreks.value = response.data.open_treks || [];
-    upcomingTreks.value = response.data.upcoming_treks || [];
     closedTreks.value = response.data.closed_treks || [];
     locations.value = response.data.locations || [];
     difficulties.value = response.data.difficulties || [];

@@ -125,9 +125,9 @@
             <button type="button" class="btn-close" @click="slotsModal.show = false"></button>
           </div>
           <div class="modal-body">
-            <div class="mb-3">
-              <label class="form-label fw-semibold">Available Slots</label>
-              <input type="number" class="form-control" v-model.number="slotsModal.available" min="0" />
+            <div class="mb-3 bg-light p-3 rounded text-center">
+              <div class="text-muted small">Active Bookings</div>
+              <div class="fw-bold fs-4 text-primary">{{ slotsModal.activeBookings }}</div>
             </div>
             <div class="mb-3">
               <label class="form-label fw-semibold">Total Slots</label>
@@ -167,8 +167,8 @@ const slotsModal = reactive({
   show: false,
   trekId: null,
   trekName: '',
-  available: 0,
-  total: 0
+  total: 0,
+  activeBookings: 0
 });
 
 const loadDashboard = async () => {
@@ -191,12 +191,31 @@ const loadDashboard = async () => {
 
 const changeStatus = async (trekId, newStatus) => {
   const labels = { closed: 'Close Bookings', open: 'Reopen Bookings', active: 'Start Trek (Go Live)', done: 'Mark as Completed' };
-  if (!confirm(`Are you sure you want to "${labels[newStatus] || newStatus}"?`)) return;
+  
+  const trek = treks.value.find(t => t.id === trekId);
+  let totalSlotsParam = null;
+
+  if (newStatus === 'open' && trek && trek.available_slots === 0) {
+    const promptVal = prompt(`This trek currently has 0 available slots. Please enter the new Total Slots limit to increase slots and reopen (current total is ${trek.total_slots}):`);
+    if (promptVal === null) return; // User cancelled
+    const newTotal = parseInt(promptVal);
+    if (isNaN(newTotal) || newTotal <= trek.total_slots) {
+      alert(`Invalid capacity. Total slots must be greater than current total (${trek.total_slots}) to reopen.`);
+      return;
+    }
+    totalSlotsParam = newTotal;
+  } else {
+    if (!confirm(`Are you sure you want to "${labels[newStatus] || newStatus}"?`)) return;
+  }
 
   error.value = null;
   success.value = null;
   try {
-    const response = await api.put(`/api/manager/trek/${trekId}/status`, { status: newStatus });
+    const payload = { status: newStatus };
+    if (totalSlotsParam !== null) {
+      payload.total_slots = totalSlotsParam;
+    }
+    const response = await api.put(`/api/manager/trek/${trekId}/status`, payload);
     success.value = response.data.message || 'Status updated!';
     loadDashboard();
   } catch (err) {
@@ -209,17 +228,20 @@ const openSlotsModal = (trek) => {
   slotsModal.show = true;
   slotsModal.trekId = trek.id;
   slotsModal.trekName = trek.trek_name;
-  slotsModal.available = trek.available_slots;
   slotsModal.total = trek.total_slots;
+  slotsModal.activeBookings = trek.total_slots - trek.available_slots;
 };
 
 const saveSlots = async () => {
+  if (slotsModal.total < slotsModal.activeBookings) {
+    alert(`Total slots cannot be less than active bookings (${slotsModal.activeBookings}).`);
+    return;
+  }
   savingSlots.value = true;
   error.value = null;
   success.value = null;
   try {
     const response = await api.put(`/api/manager/trek/${slotsModal.trekId}/slots`, {
-      available_slots: slotsModal.available,
       total_slots: slotsModal.total
     });
     success.value = response.data.message || 'Slots updated!';

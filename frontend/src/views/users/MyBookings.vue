@@ -20,7 +20,6 @@
 
     <!-- Empty State -->
     <div v-if="bookings.length === 0 && !loading" class="text-center py-5 shadow-sm rounded bg-white my-4 border border-light">
-      <div class="mb-3 text-muted fs-1">🎒</div>
       <h4 class="text-secondary fw-semibold">No Bookings Yet</h4>
       <p class="text-muted">Start exploring treks and book your first adventure!</p>
       <router-link to="/user_dashboard" class="btn btn-primary rounded-pill px-4 mt-2">
@@ -50,7 +49,7 @@
                 <span class="fw-bold text-dark fs-6">{{ booking.trek_name }}</span>
               </td>
               <td class="py-3">
-                <span class="text-muted">📍 {{ booking.trek_location }}</span>
+                <span class="text-muted">{{ booking.trek_location }}</span>
               </td>
               <td class="py-3">
                 <span :class="difficultyClass(booking.trek_difficulty)" class="badge rounded-pill text-capitalize px-3 py-1">
@@ -68,11 +67,21 @@
                 <span class="text-muted">{{ formatDateTime(booking.booking_date) }}</span>
               </td>
               <td class="py-3">
-                <span :class="bookingStatusClass(booking.status)" class="badge rounded-pill text-capitalize px-3 py-1">
+                <span v-if="booking.booking_status === 0" class="badge rounded-pill bg-danger text-white px-3 py-1">
+                  Cancelled
+                </span>
+                <span v-else :class="bookingStatusClass(booking.status)" class="badge rounded-pill text-capitalize px-3 py-1">
                   {{ booking.status }}
                 </span>
               </td>
               <td class="pe-4 py-3 text-end">
+                <button
+                  v-if="booking.booking_status === 1 && booking.trek_status.toLowerCase() !== 'done'"
+                  class="btn btn-outline-danger btn-sm px-3 rounded-pill me-2"
+                  @click="cancelBooking(booking.id)"
+                >
+                  Cancel Booking
+                </button>
                 <router-link :to="'/user/trek/' + booking.trek_id" class="btn btn-outline-primary btn-sm px-3 rounded-pill view-btn">
                   View Trek
                 </router-link>
@@ -114,6 +123,18 @@ const loadBookings = async () => {
     }
   } finally {
     loading.value = false;
+  }
+};
+
+const cancelBooking = async (bookingId) => {
+  if (!confirm("Are you sure you want to cancel your booking?")) return;
+  try {
+    const response = await api.put(`/api/user/booking/${bookingId}/cancel`);
+    alert(response.data.message || "Booking cancelled successfully!");
+    loadBookings();
+  } catch (err) {
+    const errorMsg = err.response?.data?.message || "Failed to cancel booking.";
+    alert(errorMsg);
   }
 };
 

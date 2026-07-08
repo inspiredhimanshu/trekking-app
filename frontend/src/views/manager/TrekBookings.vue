@@ -51,14 +51,18 @@
               <td class="py-3 text-muted">{{ b.user_email }}</td>
               <td class="py-3 text-muted">{{ b.booking_date }}</td>
               <td class="py-3">
-                <span :class="statusClass(b.status)" class="badge rounded-pill text-capitalize px-3 py-1">
+                <span v-if="b.booking_status === 0" class="badge rounded-pill bg-danger text-white px-3 py-1">
+                  Cancelled
+                </span>
+                <span v-else :class="statusClass(b.status)" class="badge rounded-pill text-capitalize px-3 py-1">
                   {{ b.status }}
                 </span>
               </td>
               <td class="pe-4 py-3 text-end">
-                <button class="btn btn-outline-danger btn-sm rounded-pill px-3" @click="deleteBooking(b.id)">
-                  Delete
+                <button v-if="b.booking_status === 1" class="btn btn-outline-danger btn-sm rounded-pill px-3" @click="deleteBooking(b.id)">
+                  Cancel Booking
                 </button>
+                <span v-else class="text-muted small">No Actions</span>
               </td>
             </tr>
           </tbody>

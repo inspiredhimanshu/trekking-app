@@ -122,7 +122,7 @@
                   class="d-flex align-items-center justify-content-between py-2"
                   :class="{ 'border-bottom': index < stats.top_booked_treks.length - 1 }">
                   <div class="d-flex align-items-center">
-                    <span class="badge bg-light text-dark border mx-2 me-3 fs-6 fw-bold" style="width: 30px;">{{ index + 1 }}</span>
+                    <span class="badge bg-light text-dark border mx-1 me-3 fs-6 fw-bold" style="width: 30px;">{{ index + 1 }}</span>
                     <div>
                       <span class="fw-semibold text-dark">{{ trek.trek_name }}</span>
                       <div class="text-muted small">{{ trek.location }}</div>
