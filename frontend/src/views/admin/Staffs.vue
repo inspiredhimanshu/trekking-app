@@ -146,7 +146,7 @@ const loadManagers = () => {
       managers.value = response.data.managers || [];
       loading.value = false;
     })
-    .catch((err) => {
+    .catch((err) => { 
       const errorMsg =
         err.response?.data?.message ||
         err.response?.data?.error ||
