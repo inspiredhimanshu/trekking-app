@@ -174,7 +174,7 @@ def addTrekManager():
     db.session.add(new_user)
     db.session.flush()
 
-    new_manager = TrekManager(phone_number=phone_number, user_id=new_user.id, tmstatus="active")
+    new_manager = TrekManager(phone_number=phone_number, user_id=new_user.id, tmstatus="unassigned")
     db.session.add(new_manager)
     db.session.commit()
 
@@ -224,7 +224,7 @@ def editTrekManager(manager_id):
             Trek.trek_manager_id == manager_id,
             ~Trek.status.in_(["done", "inactive"])
         ).first()
-        manager.tmstatus = "assigned" if has_active_treks else "active"
+        manager.tmstatus = "assigned" if has_active_treks else "unassigned"
 
     manager.user.name = name
     manager.user.email = email
@@ -234,6 +234,40 @@ def editTrekManager(manager_id):
 
     db.session.commit()
     return jsonify({"message": "Trek Manager updated successfully"}), 200
+
+@app.route("/api/admin/trek_manager/<int:manager_id>/toggle_blacklist", methods=["PUT"])
+@jwt_required()
+def toggleManagerBlacklist(manager_id):
+    user = current_user
+    if user.role != "Admin":
+        return jsonify({"message": "You are not authorized to access this page"}), 403
+    
+    manager = TrekManager.query.get(manager_id)
+    if not manager:
+        return jsonify({"message": "Manager not found"}), 404
+
+    if manager.tmstatus != "blacklisted":
+        # Trying to blacklist — check if assigned to any non-done trek
+        non_done_trek = Trek.query.filter(
+            Trek.trek_manager_id == manager_id,
+            ~Trek.status.in_(["done", "inactive"])
+        ).first()
+        if non_done_trek:
+            return jsonify({"message": f"Cannot blacklist: assigned to '{non_done_trek.trek_name}' (status: {non_done_trek.status})"}), 400
+        manager.tmstatus = "blacklisted"
+        manager.user.status = False
+    else:
+        # Un-blacklisting
+        has_active_treks = Trek.query.filter(
+            Trek.trek_manager_id == manager_id,
+            ~Trek.status.in_(["done", "inactive"])
+        ).first()
+        manager.tmstatus = "assigned" if has_active_treks else "unassigned"
+        manager.user.status = True
+    
+    db.session.commit()
+    new_status = manager.tmstatus
+    return jsonify({"message": f"Manager status changed to '{new_status}'", "status": new_status}), 200
 
 @app.route("/api/admin/add_trek", methods=["POST"])
 @jwt_required()
@@ -367,7 +401,7 @@ def editAdminTrek(trek_id):
                 ~Trek.status.in_(["done", "inactive"])
             ).first()
             if not has_other_treks:
-                old_manager.tmstatus = "active"
+                old_manager.tmstatus = "unassigned"
 
     trek.trek_name = trek_name
     trek.location = location
@@ -802,7 +836,7 @@ def updateTrekStatus(trek_id):
             ~Trek.status.in_(["done", "inactive"])
         ).first()
         if not other_treks:
-            manager.tmstatus = "active"  # free
+            manager.tmstatus = "unassigned"  # free
 
     db.session.commit()
     return jsonify({"message": f"Trek status updated to '{new_status}'"}), 200

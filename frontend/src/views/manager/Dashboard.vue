@@ -25,7 +25,7 @@
 
     <!-- No treks assigned -->
     <div v-if="!loading && treks.length === 0" class="text-center py-5 shadow-sm rounded bg-white my-4 border">
-      <div class="mb-3 text-muted fs-1">🏔️</div>
+      <div class="mb-3 text-muted fs-1">🥾</div>
       <h4 class="text-secondary fw-semibold">No Treks Assigned</h4>
       <p class="text-muted">You don't have any treks assigned to you yet. Please contact the admin.</p>
     </div>
@@ -80,22 +80,22 @@
           <!-- Actions -->
           <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
             <!-- Status change buttons based on current status -->
-            <button v-if="trek.status === 'open'" class="btn btn-warning btn-sm px-3 rounded-pill"
+            <button v-if="trek.status === 'open'" class="btn mx-3 btn-warning btn-sm px-3 rounded-pill"
               @click="changeStatus(trek.id, 'closed')">
               <i class="bi bi-x-circle me-1"></i> Close Bookings
             </button>
 
-            <button v-if="trek.status === 'closed'" class="btn btn-success btn-sm px-3 rounded-pill"
+            <button v-if="trek.status === 'closed'" class="btn mx-3 btn-success btn-sm px-3 rounded-pill"
               @click="changeStatus(trek.id, 'open')">
               <i class="bi bi-arrow-counterclockwise me-1"></i> Reopen Bookings
             </button>
 
-            <button v-if="trek.status === 'closed'" class="btn btn-primary btn-sm px-3 rounded-pill"
+            <button v-if="trek.status === 'closed'" class="btn mx-3 btn-primary btn-sm px-3 rounded-pill"
               @click="changeStatus(trek.id, 'active')">
               <i class="bi bi-play-fill me-1"></i> Start Trek (Go Live)
             </button>
 
-            <button v-if="trek.status === 'active'" class="btn btn-info btn-sm px-3 rounded-pill text-white"
+            <button v-if="trek.status === 'active'" class="btn mx-3 btn-info btn-sm px-3 rounded-pill text-white"
               @click="changeStatus(trek.id, 'done')">
               <i class="bi bi-check-circle me-1"></i> Mark as Completed
             </button>
@@ -107,7 +107,7 @@
             </router-link>
 
             <!-- Edit Slots -->
-            <button v-if="trek.status === 'open'" class="btn btn-outline-secondary btn-sm px-3 rounded-pill"
+            <button v-if="trek.status === 'open'" class="btn btn-outline-secondary btn-sm px-3 mx-3 rounded-pill"
               @click="openSlotsModal(trek)">
               <i class="bi bi-sliders me-1"></i> Edit Slots
             </button>

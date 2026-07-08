@@ -1,6 +1,6 @@
 <template>
   <Navbar />
-  <div class="container mt-4" v-if="role?.toLowerCase() === 'admin'">
+  <div class="container mt-4" v-if="role && role.toLowerCase() === 'admin'">
     <div class="d-flex justify-content-between align-items-center mb-4">
       <h2 class="fw-bold text-dark header-title">Treks Management</h2>
       <router-link to="/admin/add-trek" class="btn btn-primary shadow-sm px-4 py-2 add-btn">
@@ -88,7 +88,7 @@
                 </span>
               </td>
               <td class="pe-4 py-3 text-end">
-                <router-link :to="'/admin/edit-trek/' + trek.id" class="btn btn-outline-primary btn-sm px-3 rounded-pill me-1 edit-btn">
+                <router-link :to="'/admin/edit-trek/' + trek.id" class="btn btn-outline-primary btn-sm px-3 mx-1 rounded-pill me-1 edit-btn">
                   <i class="bi bi-pencil-square me-1"></i>Edit
                 </router-link>
                 <button

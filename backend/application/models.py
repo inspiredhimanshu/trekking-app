@@ -17,7 +17,7 @@ class TrekManager(db.Model):
     id = db.Column(db.Integer, primary_key = True)
     
     phone_number = db.Column(db.Text, nullable = False)
-    tmstatus = db.Column(db.Text, nullable = False, default = 'active')
+    tmstatus = db.Column(db.Text, nullable = False, default = 'unassigned')
 
     user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable = False)
     user = db.relationship('User', backref = db.backref('trek_manager', uselist = False))

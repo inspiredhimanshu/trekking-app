@@ -1,158 +1,235 @@
 <template>
-  <Navbar />
-  <div class="container mt-4 mb-5" v-if="role?.toLowerCase() === 'admin'">
-    <div class="row justify-content-center">
-      <div class="col-lg-8">
-        <div class="d-flex align-items-center mb-4">
-          <router-link to="/admin/treks" class="btn btn-outline-secondary btn-sm me-3 rounded-pill px-3 mx-3">
-            <i class="bi bi-arrow-left"></i> Back to Treks
-          </router-link>
-          <h2 class="fw-bold m-0 text-dark header-title">Add New Trek</h2>
-        </div>
+    <Navbar />
+    <div
+      class="container mt-4 mb-5"
+      v-if="role && role.toLowerCase() === 'admin'"
+    >
+      <div class="row justify-content-center">
+        <div class="col-lg-8">
+          <div class="d-flex align-items-center mb-4">
+            <router-link
+              to="/admin/treks"
+              class="btn btn-outline-secondary btn-sm me-3 rounded-pill px-3 mx-3"
+            >
+              <i class="bi bi-arrow-left"></i> Back to Treks
+            </router-link>
+            <h2 class="fw-bold m-0 text-dark header-title">Add New Trek</h2>
+          </div>
 
-        <div class="card shadow border-0 rounded-3 overflow-hidden">
-          <div class="card-body p-4 p-md-5">
-            <div v-if="error" class="alert alert-danger shadow-sm mb-4" role="alert">
-              {{ error }}
-            </div>
-            <div v-if="success" class="alert alert-success shadow-sm mb-4" role="alert">
-              {{ success }}
-            </div>
+          <div class="card shadow border-0 rounded-3 overflow-hidden">
+            <div class="card-body p-4 p-md-5">
+              <div
+                v-if="error"
+                class="alert alert-danger shadow-sm mb-4"
+                role="alert"
+              >
+                {{ error }}
+              </div>
+              <div
+                v-if="success"
+                class="alert alert-success shadow-sm mb-4"
+                role="alert"
+              >
+                {{ success }}
+              </div>
 
-            <form @submit.prevent="handleSubmit">
-              <div class="row g-3">
-                <!-- Trek Name -->
-                <div class="col-12">
-                  <label for="trek_name" class="form-label fw-semibold text-secondary">Trek Name</label>
-                  <input
-                    type="text"
-                    id="trek_name"
-                    v-model="form.trek_name"
-                    class="form-control"
-                    placeholder="Enter Trek Name"
-                    required
-                  />
-                </div>
+              <form @submit.prevent="handleSubmit">
+                <div class="row g-3">
+                  <!-- Trek Name -->
+                  <div class="col-12">
+                    <label
+                      for="trek_name"
+                      class="form-label fw-semibold text-secondary"
+                      >Trek Name</label
+                    >
+                    <input
+                      type="text"
+                      id="trek_name"
+                      v-model="form.trek_name"
+                      class="form-control"
+                      placeholder="Enter Trek Name"
+                      required
+                    />
+                  </div>
 
-                <!-- Location, Duration, Slots -->
-                <div class="col-md-4">
-                  <label for="location" class="form-label fw-semibold text-secondary">Location</label>
-                  <input
-                    type="text"
-                    id="location"
-                    v-model="form.location"
-                    class="form-control"
-                    placeholder="e.g. Himalayas, India"
-                    required
-                  />
-                </div>
+                  <!-- Location, Duration, Slots -->
+                  <div class="col-md-4">
+                    <label
+                      for="location"
+                      class="form-label fw-semibold text-secondary"
+                      >Location</label
+                    >
+                    <input
+                      type="text"
+                      id="location"
+                      v-model="form.location"
+                      class="form-control"
+                      placeholder="e.g. Himalayas, India"
+                      required
+                    />
+                  </div>
 
-                <div class="col-md-4">
-                  <label for="duration" class="form-label fw-semibold text-secondary">Duration (Days)</label>
-                  <input
-                    type="number"
-                    id="duration"
-                    v-model.number="form.duration"
-                    class="form-control"
-                    min="1"
-                    required
-                  />
-                </div>
+                  <div class="col-md-4">
+                    <label
+                      for="duration"
+                      class="form-label fw-semibold text-secondary"
+                      >Duration (Days)</label
+                    >
+                    <input
+                      type="number"
+                      id="duration"
+                      v-model.number="form.duration"
+                      class="form-control"
+                      min="1"
+                      required
+                    />
+                  </div>
 
-                <div class="col-md-4">
-                  <label for="total_slots" class="form-label fw-semibold text-secondary">Total Slots</label>
-                  <input
-                    type="number"
-                    id="total_slots"
-                    v-model.number="form.total_slots"
-                    class="form-control"
-                    min="1"
-                    required
-                  />
-                </div>
+                  <div class="col-md-4">
+                    <label
+                      for="total_slots"
+                      class="form-label fw-semibold text-secondary"
+                      >Total Slots</label
+                    >
+                    <input
+                      type="number"
+                      id="total_slots"
+                      v-model.number="form.total_slots"
+                      class="form-control"
+                      min="1"
+                      required
+                    />
+                  </div>
 
-                <!-- Dates -->
-                <div class="col-md-6">
-                  <label for="start_date" class="form-label fw-semibold text-secondary">Start Date</label>
-                  <input
-                    type="date"
-                    id="start_date"
-                    v-model="form.start_date"
-                    class="form-control"
-                    required
-                  />
-                </div>
+                  <!-- Dates -->
+                  <div class="col-md-6">
+                    <label
+                      for="start_date"
+                      class="form-label fw-semibold text-secondary"
+                      >Start Date</label
+                    >
+                    <input
+                      type="date"
+                      id="start_date"
+                      v-model="form.start_date"
+                      class="form-control"
+                      required
+                    />
+                  </div>
 
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold text-secondary">End Date (Calculated)</label>
-                  <input
-                    type="text"
-                    :value="formatDateDisplay(calculatedEndDate)"
-                    class="form-control bg-light"
-                    disabled
-                  />
-                </div>
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold text-secondary"
+                      >End Date (Calculated)</label
+                    >
+                    <input
+                      type="text"
+                      :value="formatDateDisplay(calculatedEndDate)"
+                      class="form-control bg-light"
+                      disabled
+                    />
+                  </div>
 
-                <!-- Difficulty Level & Trek Manager aligned side-by-side -->
-                <div class="col-md-6">
-                  <label for="difficulty_level" class="form-label fw-semibold text-secondary my-5">Difficulty Level</label>
-                  <select id="difficulty_level" v-model="form.difficulty_level" class="form-select mx-2" required>
-                    <option value="" disabled>Select Difficulty</option>
-                    <option value="Easy">Easy</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Hard">Hard</option>
-                  </select>
-                </div>
+                  <!-- Difficulty Level & Trek Manager aligned side-by-side -->
+                  <div class="col-md-6">
+                    <label
+                      for="difficulty_level"
+                      class="form-label fw-semibold text-secondary my-5"
+                      >Difficulty Level</label
+                    >
+                    <select
+                      id="difficulty_level"
+                      v-model="form.difficulty_level"
+                      class="form-select mx-2"
+                      required
+                    >
+                      <option value="" disabled>Select Difficulty</option>
+                      <option value="Easy">Easy</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                  </div>
 
-                <div class="col-md-6">
-                  <label for="trek_manager_id" class="form-label fw-semibold text-secondary">Trek Manager</label>
-                  <select id="trek_manager_id" v-model="form.trek_manager_id" class="form-select">
-                    <option :value="null">Unassigned / No Manager</option>
-                    <option v-for="manager in managers" :key="manager.id" :value="manager.id">
-                      {{ manager.name }} ({{ manager.phone_number }})
-                    </option>
-                  </select>
-                </div>
+                  <div class="col-md-6">
+                    <label
+                      for="trek_manager_id"
+                      class="form-label fw-semibold text-secondary"
+                      >Trek Manager</label
+                    >
+                    <select
+                      id="trek_manager_id"
+                      v-model="form.trek_manager_id"
+                      class="form-select"
+                    >
+                      <option :value="null">Unassigned / No Manager</option>
+                      <option
+                        v-for="manager in managers"
+                        :key="manager.id"
+                        :value="manager.id"
+                      >
+                        {{ manager.name }} ({{ manager.phone_number }})
+                      </option>
+                    </select>
+                  </div>
 
-                <!-- Description -->
-                <div class="col-12">
-                  <label for="description" class="form-label fw-semibold text-secondary">Description</label>
-                  <textarea
-                    id="description"
-                    v-model="form.description"
-                    class="form-control"
-                    rows="4"
-                    placeholder="Provide detailed description of the trek..."
-                    required
-                  ></textarea>
-                  <div class="form-text mt-2 text-muted-custom">
-                    <i class="bi bi-info-circle me-1"></i>
-                    Status: <span class="fw-bold">{{ form.trek_manager_id ? 'Open' : 'Upcoming' }}</span> (automatically updated based on manager assignment).
+                  <!-- Description -->
+                  <div class="col-12">
+                    <label
+                      for="description"
+                      class="form-label fw-semibold text-secondary"
+                      >Description</label
+                    >
+                    <textarea
+                      id="description"
+                      v-model="form.description"
+                      class="form-control"
+                      rows="4"
+                      placeholder="Provide detailed description of the trek..."
+                      required
+                    ></textarea>
+                    <div class="form-text mt-2 text-muted-custom">
+                      <i class="bi bi-info-circle me-1"></i>
+                      Status:
+                      <span class="fw-bold">{{
+                        form.trek_manager_id ? "Open" : "Upcoming"
+                      }}</span>
+                      (automatically updated based on manager assignment).
+                    </div>
+                  </div>
+
+                  <!-- Actions -->
+                  <div class="col-12 mt-4 d-flex justify-content-end gap-3">
+                    <router-link
+                      to="/admin/treks"
+                      class="btn btn-light px-4 py-2 rounded-pill mx-1 my-1"
+                    >
+                      Cancel
+                    </router-link>
+                    <button
+                      type="submit"
+                      class="btn btn-primary px-4 py-2 rounded-pill shadow-sm mx-1 my-1"
+                      :disabled="submitting"
+                    >
+                      <span
+                        v-if="submitting"
+                        class="spinner-border spinner-border-sm me-2"
+                        role="status"
+                        aria-hidden="true"
+                      ></span>
+                      Create Trek
+                    </button>
                   </div>
                 </div>
-
-                <!-- Actions -->
-                <div class="col-12 mt-4 d-flex justify-content-end gap-3">
-                  <router-link to="/admin/treks" class="btn btn-light px-4 py-2 rounded-pill mx-1 my-1">
-                    Cancel
-                  </router-link>
-                  <button type="submit" class="btn btn-primary px-4 py-2 rounded-pill shadow-sm mx-1 my-1" :disabled="submitting">
-                    <span v-if="submitting" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                    Create Trek
-                  </button>
-                </div>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue';
-import { useRouter } from 'vue-router';
+import { ref, reactive, onMounted, computed } from "vue";
+import { useRouter } from "vue-router";
 import api from "../../services/api";
 import Navbar from "../../components/Navbar.vue";
 import { useUserStore } from "../../stores/user";
@@ -174,7 +251,7 @@ const form = reactive({
   difficulty_level: "",
   total_slots: 10,
   start_date: "",
-  trek_manager_id: null
+  trek_manager_id: null,
 });
 
 const calculatedEndDate = computed(() => {
@@ -182,18 +259,18 @@ const calculatedEndDate = computed(() => {
   const date = new Date(form.start_date);
   date.setDate(date.getDate() + parseInt(form.duration));
   const yyyy = date.getFullYear();
-  const mm = String(date.getMonth() + 1).padStart(1, '0');
-  const dd = String(date.getDate()).padStart(1, '0');
+  const mm = String(date.getMonth() + 1).padStart(1, "0");
+  const dd = String(date.getDate()).padStart(1, "0");
   return `${yyyy}-${mm}-${dd}`;
 });
 
 const formatDateDisplay = (dateStr) => {
   if (!dateStr) return "Enter Start Date & Duration";
   const date = new Date(dateStr);
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
   });
 };
 
@@ -222,7 +299,7 @@ const handleSubmit = async () => {
       available_slots: form.total_slots,
       start_date: form.start_date,
       end_date: calculatedEndDate.value,
-      trek_manager_id: form.trek_manager_id
+      trek_manager_id: form.trek_manager_id,
     };
 
     const response = await api.post("/api/admin/add_trek", payload);
@@ -231,7 +308,10 @@ const handleSubmit = async () => {
       router.push("/admin/treks");
     }, 1500);
   } catch (err) {
-    const errorMsg = err.response?.data?.message || err.response?.data?.error || "An error occurred while creating the trek.";
+    const errorMsg =
+      err.response?.data?.message ||
+      err.response?.data?.error ||
+      "An error occurred while creating the trek.";
     error.value = errorMsg;
   } finally {
     submitting.value = false;
@@ -239,7 +319,7 @@ const handleSubmit = async () => {
 };
 
 onMounted(() => {
-  if (role.value?.toLowerCase() !== 'admin') {
+  if (role.value?.toLowerCase() !== "admin") {
     router.push("/");
   } else {
     fetchManagers();
@@ -249,7 +329,7 @@ onMounted(() => {
 
 <style scoped>
 .header-title {
-  font-family: 'Outfit', 'Inter', sans-serif;
+  font-family: "Outfit", "Inter", sans-serif;
   letter-spacing: -0.5px;
 }
 
@@ -258,17 +338,21 @@ onMounted(() => {
   color: #6c757d;
 }
 
-.form-select, .form-control {
+.form-select,
+.form-control {
   border: 1px solid #ced4da;
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 0.95rem;
   color: #212529;
   box-shadow: none;
-  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  transition:
+    border-color 0.15s ease-in-out,
+    box-shadow 0.15s ease-in-out;
 }
 
-.form-select:focus, .form-control:focus {
+.form-select:focus,
+.form-control:focus {
   border-color: #86b7fe;
   box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
 }
