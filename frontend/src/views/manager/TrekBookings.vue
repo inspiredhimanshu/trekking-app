@@ -25,7 +25,7 @@
 
     <!-- Empty -->
     <div v-if="!loading && bookings.length === 0" class="text-center py-5 shadow-sm rounded bg-white my-4 border">
-      <div class="mb-3 text-muted fs-1">📋</div>
+      <div class="mb-3 text-muted fs-1"></div>
       <h4 class="text-secondary fw-semibold">No Bookings Yet</h4>
       <p class="text-muted">No users have booked this trek yet.</p>
     </div>

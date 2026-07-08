@@ -38,7 +38,7 @@
         v-if="filteredManagers.length === 0 && !loading"
         class="text-center py-5 shadow-sm rounded bg-white my-4 border border-light"
       >
-        <div class="mb-3 text-muted fs-1">👤</div>
+        <div class="mb-3 text-muted fs-1"></div>
         <h4 class="text-secondary fw-semibold">No Trek Managers Found</h4>
         <p class="text-muted">
           Start by adding your first trek manager using the button above.

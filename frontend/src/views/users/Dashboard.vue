@@ -65,7 +65,7 @@
     <!-- No treks at all -->
     <div v-if="!loading && openTreks.length === 0 && upcomingTreks.length === 0 && closedTreks.length === 0"
       class="text-center py-5 shadow-sm rounded bg-white my-4 border">
-      <div class="mb-3 text-muted fs-1">🏔️</div>
+      <div class="mb-3 text-muted fs-1"></div>
       <h4 class="text-secondary fw-semibold">No Treks Found</h4>
       <p class="text-muted">Try adjusting your filters or check back later for new treks.</p>
     </div>

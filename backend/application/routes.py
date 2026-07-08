@@ -1,6 +1,6 @@
-from flask import current_app as app, jsonify, request,abort
+from flask import current_app as app, jsonify, request
 from .models import *
-from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity, current_user, verify_jwt_in_request
+from flask_jwt_extended import create_access_token, jwt_required, current_user, verify_jwt_in_request
 
 @app.before_request
 def check_blacklisted_user():
@@ -428,7 +428,7 @@ def deleteAdminTrek(trek_id):
     if not trek:
         return jsonify({"message": "Trek not found"}), 404
     
-    if trek.status and trek.status.lower() in ["open", "active"]:
+    if trek.status and trek.status.lower() in ["closed","active"]:
         return jsonify({"message": "Cannot delete trek because it is currently open or active."}), 400
     if trek.trek_manager_id is not None:
         return jsonify({"message": "Cannot delete trek because a trek manager is assigned."}), 400
@@ -548,16 +548,81 @@ def getAdmin():
     if user.role != "Admin":
         return jsonify({"message": "You are not authorized to access this page"}), 403
     totalUsers = User.query.filter(User.role.in_(["user", "User"])).count()
-    totalStaff = User.query.filter(User.role.in_(["manager", "Manager", "Staff"])).count()
+    activeUsers = User.query.filter(User.role.in_(["user", "User"]), User.status == True).count()
+    blacklistedUsers = User.query.filter(User.role.in_(["user", "User"]), User.status == False).count()
+
+    totalStaff = TrekManager.query.count()
+    assignedStaff = TrekManager.query.filter_by(tmstatus="assigned").count()
+    unassignedStaff = TrekManager.query.filter_by(tmstatus="unassigned").count()
+    blacklistedStaff = TrekManager.query.filter_by(tmstatus="blacklisted").count()
+
     totalTreks = Trek.query.count()
     totalBookings = Booking.query.count()
+
+    # Trek status breakdown
+    trek_status_counts = {
+        "inactive": Trek.query.filter_by(status="inactive").count(),
+        "open": Trek.query.filter_by(status="open").count(),
+        "closed": Trek.query.filter_by(status="closed").count(),
+        "active": Trek.query.filter_by(status="active").count(),
+        "done": Trek.query.filter_by(status="done").count(),
+    }
+
+
+    # Treks with lowest availability (open treks with few slots left)
+    low_availability = Trek.query.filter(
+        Trek.status.in_(["open"]),
+        Trek.available_slots <= 5
+    ).order_by(Trek.available_slots.asc()).limit(5).all()
+    low_availability_treks = [{
+        "id": t.id,
+        "trek_name": t.trek_name,
+        "location": t.location,
+        "available_slots": t.available_slots,
+        "total_slots": t.total_slots,
+        "status": t.status
+    } for t in low_availability]
+
+    # Booking status breakdown
+    booked_count = Booking.query.filter_by(status="Booked").count()
+    completed_count = Booking.query.filter_by(status="Completed").count()
+
+
+    # Top 5 most booked treks (calculated in Python using relationships)
+    all_treks = Trek.query.all()
+    treks_with_booking_counts = []
+    for t in all_treks:
+        booking_count = len(t.bookings)
+        if booking_count > 0:
+            treks_with_booking_counts.append({
+                "id": t.id,
+                "trek_name": t.trek_name,
+                "location": t.location,
+                "status": t.status,
+                "booking_count": booking_count
+            })
+    
+    # Sort by booking_count descending and take the top 5
+    treks_with_booking_counts.sort(key=lambda x: x["booking_count"], reverse=True)
+    top_booked_treks = treks_with_booking_counts[:5]
+
     return jsonify({
-        "message": "This is admins page", 
-        "total_users": totalUsers, 
-        "total_staff": totalStaff, 
-        "total_treks": totalTreks, 
+        "message": "Admin dashboard",
+        "user_name": current_user.name,
+        "total_users": totalUsers,
+        "active_users": activeUsers,
+        "blacklisted_users": blacklistedUsers,
+        "total_staff": totalStaff,
+        "assigned_staff": assignedStaff,
+        "unassigned_staff": unassignedStaff,
+        "blacklisted_staff": blacklistedStaff,
+        "total_treks": totalTreks,
         "total_bookings": totalBookings,
-        "user_name" : current_user.name
+        "trek_status_counts": trek_status_counts,
+        "low_availability_treks": low_availability_treks,
+        "booked_count": booked_count,
+        "completed_count": completed_count,
+        "top_booked_treks": top_booked_treks
     }), 200
 
 @app.route('/api/user')

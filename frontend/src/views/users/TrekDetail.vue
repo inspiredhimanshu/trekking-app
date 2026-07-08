@@ -96,7 +96,7 @@
           </div>
 
           <div v-else-if="trek.status?.toLowerCase() !== 'open'" class="alert alert-warning d-flex align-items-center mb-0">
-            <span class="me-2">⚠️</span>
+            <span class="me-2 fw-bold text-warning">!</span>
             <span>This trek is not currently open for booking.</span>
           </div>
 

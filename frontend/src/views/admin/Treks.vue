@@ -24,7 +24,7 @@
     </div>
 
     <div v-if="filteredTreks.length === 0 && !loading" class="text-center py-5 shadow-sm rounded bg-white my-4 border border-light">
-      <div class="mb-3 text-muted fs-1">🏔️</div>
+      <div class="mb-3 text-muted fs-1"></div>
       <h4 class="text-secondary fw-semibold">No Treks Found</h4>
       <p class="text-muted">Start by adding your first trek using the button above.</p>
     </div>
