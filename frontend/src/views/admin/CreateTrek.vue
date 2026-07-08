@@ -276,7 +276,7 @@ const formatDateDisplay = (dateStr) => {
 
 const fetchManagers = async () => {
   try {
-    const response = await api.get("/api/admin/trek_managers?status=active");
+    const response = await api.get("/api/admin/trek_managers?status=unassigned");
     managers.value = response.data.managers || [];
   } catch (err) {
     console.error("Failed to load managers", err);

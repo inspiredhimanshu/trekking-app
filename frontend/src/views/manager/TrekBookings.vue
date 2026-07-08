@@ -40,7 +40,8 @@
               <th scope="col" class="py-3">User Name</th>
               <th scope="col" class="py-3">Email</th>
               <th scope="col" class="py-3">Booked On</th>
-              <th scope="col" class="pe-4 py-3">Status</th>
+              <th scope="col" class="py-3">Status</th>
+              <th scope="col" class="pe-4 py-3 text-end">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -49,10 +50,15 @@
               <td class="py-3 fw-bold text-dark">{{ b.user_name }}</td>
               <td class="py-3 text-muted">{{ b.user_email }}</td>
               <td class="py-3 text-muted">{{ b.booking_date }}</td>
-              <td class="pe-4 py-3">
+              <td class="py-3">
                 <span :class="statusClass(b.status)" class="badge rounded-pill text-capitalize px-3 py-1">
                   {{ b.status }}
                 </span>
+              </td>
+              <td class="pe-4 py-3 text-end">
+                <button class="btn btn-outline-danger btn-sm rounded-pill px-3" @click="deleteBooking(b.id)">
+                  Delete
+                </button>
               </td>
             </tr>
           </tbody>
@@ -94,6 +100,18 @@ const loadBookings = async () => {
     }
   } finally {
     loading.value = false;
+  }
+};
+
+const deleteBooking = async (bookingId) => {
+  if (!confirm("Are you sure you want to delete this booking?")) return;
+  try {
+    const response = await api.delete(`/api/booking/${bookingId}`);
+    alert(response.data.message || 'Booking deleted successfully!');
+    loadBookings();
+  } catch (err) {
+    const errorMsg = err.response?.data?.message || 'Failed to delete booking.';
+    alert(errorMsg);
   }
 };
 

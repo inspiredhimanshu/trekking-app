@@ -317,9 +317,13 @@ const fetchTrekDetails = async () => {
   }
 };
 
-const fetchManagers = async () => {
+const fetchManagers = async (includeId = null) => {
   try {
-    const response = await api.get("/api/admin/trek_managers?status=active");
+    let url = "/api/admin/trek_managers?status=unassigned";
+    if (includeId) {
+      url += `&include_manager_id=${includeId}`;
+    }
+    const response = await api.get(url);
     managers.value = response.data.managers || [];
   } catch (err) {
     console.error("Failed to load managers", err);
@@ -365,8 +369,8 @@ onMounted(async () => {
   if (role.value?.toLowerCase() !== "admin") {
     router.push("/");
   } else {
-    await fetchManagers();
     await fetchTrekDetails();
+    await fetchManagers(form.trek_manager_id);
   }
 });
 </script>

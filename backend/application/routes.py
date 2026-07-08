@@ -116,10 +116,28 @@ def getTrekManagers():
         return jsonify({"message": "You are not authorized to access this page"}), 403
     
     status_filter = request.args.get("status")
+    include_manager_id = request.args.get("include_manager_id")
+    
     if status_filter:
-        managers = TrekManager.query.filter_by(tmstatus=status_filter).all()
+        # Match 'unassigned' (and 'active' for compatibility)
+        if status_filter in ["active", "unassigned"]:
+            managers = TrekManager.query.filter(TrekManager.tmstatus.in_(["unassigned"])).all()
+        else:
+            managers = TrekManager.query.filter_by(tmstatus=status_filter).all()
     else:
         managers = TrekManager.query.all()
+
+    if include_manager_id:
+        try:
+            inc_id = int(include_manager_id)
+            inc_manager = TrekManager.query.get(inc_id)
+            if inc_manager and inc_manager not in managers:
+                # Need to convert list or append
+                if not isinstance(managers, list):
+                    managers = list(managers)
+                managers.append(inc_manager)
+        except ValueError:
+            pass
 
     managers_data = [{
         "id": m.id,
@@ -969,3 +987,35 @@ def getManagerTrekBookings(trek_id):
         "trek_name": trek.trek_name,
         "bookings": bookings_data
     }), 200
+
+@app.route('/api/booking/<int:booking_id>', methods=["DELETE"])
+@jwt_required()
+def deleteBooking(booking_id):
+    user = current_user
+    allowed_roles = ["admin", "manager", "staff"]
+    if not user.role or user.role.lower() not in allowed_roles:
+        return jsonify({"message": "Not authorized"}), 403
+
+    booking = Booking.query.get(booking_id)
+    if not booking:
+        return jsonify({"message": "Booking not found"}), 404
+
+    trek = Trek.query.get(booking.trek_id)
+    if not trek:
+        return jsonify({"message": "Trek not found"}), 404
+
+    # If the user is a trek staff / manager, check if they are assigned to this trek
+    if user.role.lower() in ["manager", "staff"]:
+        manager = TrekManager.query.filter_by(user_id=user.id).first()
+        if not manager or trek.trek_manager_id != manager.id:
+            return jsonify({"message": "You are not authorized to manage bookings for this trek"}), 403
+
+    # If booking was active ("Booked"), restore slot on the trek
+    if booking.status == "Booked":
+        if trek.available_slots < trek.total_slots:
+            trek.available_slots += 1
+
+    db.session.delete(booking)
+    db.session.commit()
+
+    return jsonify({"message": "Booking deleted successfully"}), 200
