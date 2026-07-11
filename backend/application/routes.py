@@ -838,6 +838,74 @@ def userCancelBooking(booking_id):
     
     return jsonify({"message": "Your booking has been cancelled successfully"}), 200
 
+@app.route('/api/user/export', methods=["POST"])
+@jwt_required()
+def triggerCSVExport():
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
+        
+    from application.tasks import export_user_bookings_csv
+    task = export_user_bookings_csv.delay(user.id)
+    
+    return jsonify({"message": "Export started", "task_id": task.id}), 200
+
+@app.route('/api/user/export/download', methods=["GET"])
+@jwt_required()
+def downloadCSVExport():
+    user = current_user
+    if user.role not in ["User", "user"]:
+        return jsonify({"message": "Not authorized"}), 403
+        
+    import os
+    from flask import send_file
+    filepath = os.path.join('static', 'exports', f'user_{user.id}_bookings.csv')
+    if not os.path.exists(filepath):
+        return jsonify({"message": "No export found. Please request an export first."}), 404
+        
+    return send_file(filepath, as_attachment=True)
+
+@app.route('/api/admin/report/download', methods=["GET"])
+@jwt_required()
+def downloadAdminReport():
+    user = current_user
+    if user.role.lower() != "admin":
+        return jsonify({"message": "Not authorized"}), 403
+        
+    import os
+    from datetime import datetime
+    from flask import send_file
+    
+    filename = f"monthly_report_{datetime.utcnow().strftime('%Y_%m')}.html"
+    filepath = os.path.join('static', 'reports', filename)
+    
+    if not os.path.exists(filepath):
+        return jsonify({"message": "Report for this month has not been generated yet."}), 404
+        
+    attach = request.args.get('attach', 'false').lower() == 'true'
+    return send_file(filepath, as_attachment=attach)
+@app.route('/api/notifications', methods=["GET"])
+@jwt_required()
+def getNotifications():
+    user = current_user
+    from application.models import Notification
+    
+    notifs = Notification.query.filter_by(user_id=user.id).order_by(Notification.created_at.desc()).all()
+    data = []
+    for n in notifs:
+        data.append({
+            "id": n.id,
+            "message": n.message,
+            "is_read": n.is_read,
+            "created_at": n.created_at.strftime("%Y-%m-%d %H:%M") if n.created_at else ""
+        })
+        n.is_read = True # Mark as read upon fetching
+        
+    from application.models import db
+    db.session.commit()
+    
+    return jsonify({"notifications": data}), 200
+
 
 @app.route('/api/user/profile', methods=["GET"])
 @jwt_required()

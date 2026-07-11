@@ -4,17 +4,21 @@ from application.models import *
 from application.security import jwt
 from application.config import LocalDevelopmentConfig
 from flask_cors import CORS
-
-
+from application.celery_worker import make_celery
 
 app = None
+celery = None
 
 def create_app():
+    global celery
     app = Flask(__name__)
     app.config.from_object(LocalDevelopmentConfig)
     db.init_app(app)
     jwt.init_app(app)
     CORS(app)
+    
+    celery = make_celery(app)
+    
     app.app_context().push()
     return app
 
