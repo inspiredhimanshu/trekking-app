@@ -1,6 +1,7 @@
 from flask import current_app as app, jsonify, request
 from .models import *
 from flask_jwt_extended import create_access_token, jwt_required, current_user, verify_jwt_in_request
+from app import cache
 
 @app.before_request
 def check_blacklisted_user():
@@ -15,6 +16,14 @@ def check_blacklisted_user():
         except Exception:
             pass
 
+@app.after_request
+def clear_cache_on_mutation(response):
+    if request.method in ['POST', 'PUT', 'DELETE']:
+        if response.status_code in [200, 201]:
+            # Don't clear cache for login, export, or profile updates
+            if request.path not in ["/api/login", "/api/user/export", "/api/logout"]:
+                cache.clear()
+    return response
 
 @app.route('/api/login', methods=['POST'])
 def login():
@@ -561,8 +570,9 @@ def getAdminBookings():
 
 
 @app.route('/api/admin')
+@cache.cached(timeout=300)
 @jwt_required()
-def getAdmin():
+def adminDashboard():
     # we will check role of user
     user = current_user
     if user.role != "Admin":
@@ -646,6 +656,7 @@ def getAdmin():
     }), 200
 
 @app.route('/api/user')
+@cache.cached(timeout=300, query_string=True)
 @jwt_required()
 def getUser():
     user = current_user
@@ -959,8 +970,9 @@ def updateUserProfile():
 
 
 @app.route('/api/manager')
+@cache.cached(timeout=300)
 @jwt_required()
-def getManager():
+def managerDashboard():
     user = current_user
     if user.role not in ["Manager", "manager", "Staff"]:
         return jsonify({"message": "Not authorized"}), 403

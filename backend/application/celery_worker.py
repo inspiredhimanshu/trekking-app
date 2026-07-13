@@ -20,8 +20,8 @@ def make_celery(app):
     celery.conf.beat_schedule = {
         'daily-trek-reminders': {
             'task': 'application.tasks.daily_trek_reminders',
-            # 'schedule': crontab(hour=8, minute=0), # Every day at 8:00 AM
-            'schedule': crontab(minute='*'), # EVERY MINUTE FOR TESTING!
+            'schedule': crontab(hour=8, minute=0), # Every day at 8:00 AM
+            # 'schedule': crontab(minute='*'), # EVERY MINUTE FOR TESTING!
         },
         'monthly-admin-report': {
             'task': 'application.tasks.monthly_admin_report',

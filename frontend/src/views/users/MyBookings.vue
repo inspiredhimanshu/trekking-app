@@ -1,9 +1,21 @@
 <template>
   <Navbar />
   <div class="container mt-4">
-    <div class="mb-4">
-      <h2 class="fw-bold text-dark header-title">My Bookings</h2>
-      <p class="text-muted">Your trekking history and upcoming adventures</p>
+    <div class="mb-4 d-flex justify-content-between align-items-center">
+      <div>
+        <h2 class="fw-bold text-dark header-title">My Bookings</h2>
+        <p class="text-muted">Your trekking history and upcoming adventures</p>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary rounded-pill px-4" @click="downloadExport">
+          <i class="bi bi-download me-2"></i> Download Latest
+        </button>
+        <button class="btn btn-success rounded-pill px-4" @click="exportCSV" :disabled="exporting">
+          <span v-if="exporting" class="spinner-border spinner-border-sm me-2"></span>
+          <i v-else class="bi bi-file-earmark-spreadsheet me-2"></i>
+          Export History
+        </button>
+      </div>
     </div>
 
     <!-- Loading State -->
@@ -107,6 +119,34 @@ const userStore = useUserStore();
 const bookings = ref([]);
 const loading = ref(true);
 const error = ref(null);
+const exporting = ref(false);
+
+const downloadExport = async () => {
+  try {
+    const response = await api.get('/api/user/export/download', { responseType: 'blob' });
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `bookings_export.csv`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } catch (err) {
+    alert("No export found or export is not ready yet. Please click 'Export History' first.");
+  }
+};
+const exportCSV = async () => {
+  exporting.value = true;
+  try {
+    const response = await api.post('/api/user/export');
+    alert(response.data.message || "Export started in the background. You'll receive a notification when it's done.");
+  } catch (err) {
+    const errorMsg = err.response?.data?.message || 'Failed to start export.';
+    alert(errorMsg);
+  } finally {
+    exporting.value = false;
+  }
+};
 
 const loadBookings = async () => {
   loading.value = true;

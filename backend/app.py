@@ -4,10 +4,12 @@ from application.models import *
 from application.security import jwt
 from application.config import LocalDevelopmentConfig
 from flask_cors import CORS
+from flask_caching import Cache
 from application.celery_worker import make_celery
 
 app = None
 celery = None
+cache = Cache()
 
 def create_app():
     global celery
@@ -18,6 +20,7 @@ def create_app():
     CORS(app)
     
     celery = make_celery(app)
+    cache.init_app(app)
     
     app.app_context().push()
     return app

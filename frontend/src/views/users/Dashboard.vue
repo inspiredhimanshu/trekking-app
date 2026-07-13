@@ -253,7 +253,21 @@ const statusClass = (status) => {
   return 'bg-secondary text-white';
 };
 
+const checkNotifications = async () => {
+  try {
+    const response = await api.get('/api/notifications');
+    const notifs = response.data.notifications || [];
+    const unread = notifs.filter(n => !n.is_read);
+    if (unread.length > 0) {
+      unread.forEach(n => alert(n.message));
+    }
+  } catch (err) {
+    console.error("Failed to fetch notifications", err);
+  }
+};
+
 onMounted(() => {
   loadTreks();
+  checkNotifications();
 });
 </script>
