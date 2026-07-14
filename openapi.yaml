@@ -1,0 +1,319 @@
+openapi: 3.0.0
+info:
+  title: Trekking App API
+  version: 1.0.0
+  description: API definitions for the Trekking application (Users, Admins, Managers).
+
+servers:
+  - url: http://localhost:5000
+    description: Local development server
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/login:
+    post:
+      summary: User Login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Successful login
+          
+  /api/register:
+    post:
+      summary: User Registration
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+                role:
+                  type: string
+                  enum: [User, Admin, Manager]
+      responses:
+        '201':
+          description: User registered successfully
+
+  /api/logout:
+    get:
+      summary: User Logout
+      responses:
+        '200':
+          description: Successfully logged out
+
+  /api/user/profile:
+    get:
+      summary: Get User Profile
+      responses:
+        '200':
+          description: User profile details
+    put:
+      summary: Update User Profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Profile updated
+
+  /api/user:
+    get:
+      summary: Get Trek Dashboard for User
+      parameters:
+        - in: query
+          name: location
+          schema:
+            type: string
+        - in: query
+          name: difficulty
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+        - in: query
+          name: duration
+          schema:
+            type: string
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of open treks and dashboard filters
+
+  /api/user/book/{trek_id}:
+    post:
+      summary: Book a Trek
+      parameters:
+        - in: path
+          name: trek_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Trek booked successfully
+
+  /api/user/bookings:
+    get:
+      summary: Get User's Bookings
+      responses:
+        '200':
+          description: List of bookings for the current user
+
+  /api/user/booking/{booking_id}/cancel:
+    put:
+      summary: Cancel a Booking (User)
+      parameters:
+        - in: path
+          name: booking_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Booking cancelled
+
+  /api/admin:
+    get:
+      summary: Get Admin Dashboard Statistics
+      responses:
+        '200':
+          description: Dashboard statistics
+
+  /api/admin/add_trek:
+    post:
+      summary: Create a New Trek
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                trek_name:
+                  type: string
+                location:
+                  type: string
+                description:
+                  type: string
+                duration:
+                  type: integer
+                difficulty_level:
+                  type: string
+                total_slots:
+                  type: integer
+                start_date:
+                  type: string
+                  format: date
+                end_date:
+                  type: string
+                  format: date
+                trek_manager_id:
+                  type: integer
+      responses:
+        '201':
+          description: Trek created
+
+  /api/admin/edit_trek/{trek_id}:
+    put:
+      summary: Edit an existing Trek
+      parameters:
+        - in: path
+          name: trek_id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Trek updated
+
+  /api/admin/delete_trek/{trek_id}:
+    delete:
+      summary: Delete a Trek
+      parameters:
+        - in: path
+          name: trek_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Trek deleted
+
+  /api/admin/users:
+    get:
+      summary: List all Users
+      responses:
+        '200':
+          description: Array of users
+
+  /api/admin/user/{user_id}/toggle_status:
+    put:
+      summary: Toggle user status (blacklist/unblacklist)
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User status updated
+
+  /api/admin/bookings:
+    get:
+      summary: List all bookings in the system
+      responses:
+        '200':
+          description: Array of all bookings
+
+  /api/manager:
+    get:
+      summary: Get Manager Dashboard Statistics
+      responses:
+        '200':
+          description: Dashboard statistics for assigned treks
+
+  /api/manager/trek/{trek_id}/status:
+    put:
+      summary: Update Trek Status (Manager)
+      parameters:
+        - in: path
+          name: trek_id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum: [open, closed]
+      responses:
+        '200':
+          description: Status updated
+
+  /api/booking/{booking_id}:
+    delete:
+      summary: Cancel a Booking (Admin/Manager)
+      parameters:
+        - in: path
+          name: booking_id
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Booking deleted
+
+  /api/user/export:
+    post:
+      summary: Trigger CSV Export for User Bookings (Celery Task)
+      responses:
+        '200':
+          description: Export started
+
+  /api/admin/report/download:
+    get:
+      summary: Download Admin Monthly Report
+      parameters:
+        - in: query
+          name: attach
+          schema:
+            type: boolean
+          description: If true, forces download. Otherwise, displays inline.
+      responses:
+        '200':
+          description: HTML Report file
