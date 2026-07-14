@@ -88,7 +88,7 @@
               </td>
               <td class="pe-4 py-3 text-end">
                 <button
-                  v-if="booking.booking_status === 1 && booking.trek_status.toLowerCase() !== 'done'"
+                  v-if="booking.booking_status === 1 && booking.trek_status.toLowerCase() === 'open'"
                   class="btn btn-outline-danger btn-sm px-3 rounded-pill me-2"
                   @click="cancelBooking(booking.id)"
                 >

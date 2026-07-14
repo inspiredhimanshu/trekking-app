@@ -106,7 +106,7 @@ def monthly_admin_report():
     for name, count in popular_treks:
         html_content += f"<li>{name} - {count} participants</li>"
         
-    html_content += """
+    html_content += f"""
         </ul>
 
         <h2>Staff Performance Details</h2>

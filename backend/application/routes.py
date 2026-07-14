@@ -563,6 +563,7 @@ def getAdminBookings():
             "trek_location": b.trek.location if b.trek else "",
             "trek_start_date": b.trek.start_date.strftime("%Y-%m-%d") if (b.trek and b.trek.start_date) else None,
             "trek_end_date": b.trek.end_date.strftime("%Y-%m-%d") if (b.trek and b.trek.end_date) else None,
+            "trek_status": b.trek.status.lower() if b.trek else "",
             "booking_status": b.booking_status,
         })
     
@@ -570,13 +571,17 @@ def getAdminBookings():
 
 
 @app.route('/api/admin')
-@cache.cached(timeout=300)
 @jwt_required()
 def adminDashboard():
     # we will check role of user
     user = current_user
     if user.role != "Admin":
         return jsonify({"message": "You are not authorized to access this page"}), 403
+        
+    cache_key = f"admin_dashboard_{user.id}"
+    cached_data = cache.get(cache_key)
+    if cached_data:
+        return jsonify(cached_data), 200
     totalUsers = User.query.filter(User.role.in_(["user", "User"])).count()
     activeUsers = User.query.filter(User.role.in_(["user", "User"]), User.status == True).count()
     blacklistedUsers = User.query.filter(User.role.in_(["user", "User"]), User.status == False).count()
@@ -636,7 +641,7 @@ def adminDashboard():
     treks_with_booking_counts.sort(key=lambda x: x["booking_count"], reverse=True)
     top_booked_treks = treks_with_booking_counts[:5]
 
-    return jsonify({
+    response_data = {
         "message": "Admin dashboard",
         "user_name": current_user.name,
         "total_users": totalUsers,
@@ -653,15 +658,22 @@ def adminDashboard():
         "booked_count": booked_count,
         "completed_count": completed_count,
         "top_booked_treks": top_booked_treks
-    }), 200
+    }
+    cache.set(cache_key, response_data, timeout=300)
+    return jsonify(response_data), 200
 
 @app.route('/api/user')
-@cache.cached(timeout=300, query_string=True)
 @jwt_required()
 def getUser():
     user = current_user
     if user.role not in ["User", "user"]:
         return jsonify({"message": "Not authorized"}), 403
+
+    cache_key = f"user_treks_{request.query_string.decode('utf-8')}"
+    cached_data = cache.get(cache_key)
+    if cached_data:
+        cached_data["user_name"] = user.name
+        return jsonify(cached_data), 200
 
     # Query params for filtering
     location = request.args.get("location", "").strip()
@@ -723,11 +735,13 @@ def getUser():
         "locations": locations,
         "difficulties": difficulties,
         "durations": durations,
-        "user_name": user.name
     }
     if treks_data is not None:
         response["treks"] = treks_data
-
+        
+    cache.set(cache_key, response, timeout=300)
+    
+    response["user_name"] = user.name
     return jsonify(response), 200
 
 
@@ -834,14 +848,14 @@ def userCancelBooking(booking_id):
     if not trek:
         return jsonify({"message": "Trek not found"}), 404
         
-    if trek.status.lower() == "done":
-        return jsonify({"message": "Cannot cancel booking for a completed trek"}), 400
+    if trek.status.lower() != "open":
+        return jsonify({"message": "You can only cancel your booking if the trek is open"}), 400
         
     # If active booking ("Booked"), restore slot on the trek
     if booking.status == "Booked":
         if trek.available_slots < trek.total_slots:
             trek.available_slots += 1
-        if trek.status == "closed" and trek.available_slots > 0:
+        if trek.status.lower() == "closed" and trek.available_slots > 0:
             trek.status = "open"
             
     booking.booking_status = 0
@@ -970,12 +984,16 @@ def updateUserProfile():
 
 
 @app.route('/api/manager')
-@cache.cached(timeout=300)
 @jwt_required()
 def managerDashboard():
     user = current_user
     if user.role not in ["Manager", "manager", "Staff"]:
         return jsonify({"message": "Not authorized"}), 403
+        
+    cache_key = f"manager_dashboard_{user.id}"
+    cached_data = cache.get(cache_key)
+    if cached_data:
+        return jsonify(cached_data), 200
 
     manager = TrekManager.query.filter_by(user_id=user.id).first()
     if not manager:
@@ -988,13 +1006,15 @@ def managerDashboard():
         trek_data["total_bookings"] = Booking.query.filter_by(trek_id=t.id).count()
         treks_data.append(trek_data)
 
-    return jsonify({
+    response_data = {
         "message": "Manager dashboard",
         "manager_name": user.name,
         "manager_id": manager.id,
         "tmstatus": manager.tmstatus,
         "treks": treks_data
-    }), 200
+    }
+    cache.set(cache_key, response_data, timeout=300)
+    return jsonify(response_data), 200
 
 
 @app.route('/api/manager/trek/<int:trek_id>/status', methods=["PUT"])
@@ -1137,6 +1157,7 @@ def getManagerTrekBookings(trek_id):
             "status": b.status,
             "user_name": b.user.name if b.user else "Unknown",
             "user_email": b.user.email if b.user else "",
+            "trek_status": trek.status.lower(),
             "booking_status": b.booking_status
         })
 
@@ -1167,10 +1188,15 @@ def deleteBooking(booking_id):
         if not manager or trek.trek_manager_id != manager.id:
             return jsonify({"message": "You are not authorized to manage bookings for this trek"}), 403
 
+    if trek.status.lower() not in ["open", "closed"]:
+        return jsonify({"message": f"Cannot cancel booking because the trek is currently {trek.status}"}), 400
+
     # If booking was active ("Booked") and not already cancelled, restore slot on the trek
     if booking.booking_status == 1 and booking.status == "Booked":
         if trek.available_slots < trek.total_slots:
             trek.available_slots += 1
+        if trek.status.lower() == "closed" and trek.available_slots > 0:
+            trek.status = "open"
 
     booking.booking_status = 0
     db.session.commit()

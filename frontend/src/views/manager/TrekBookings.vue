@@ -59,7 +59,7 @@
                 </span>
               </td>
               <td class="pe-4 py-3 text-end">
-                <button v-if="b.booking_status === 1" class="btn btn-outline-danger btn-sm rounded-pill px-3" @click="deleteBooking(b.id)">
+                <button v-if="b.booking_status === 1 && (b.trek_status === 'open' || b.trek_status === 'closed')" class="btn btn-outline-danger btn-sm rounded-pill px-3" @click="deleteBooking(b.id)">
                   Cancel Booking
                 </button>
                 <span v-else class="text-muted small">No Actions</span>
